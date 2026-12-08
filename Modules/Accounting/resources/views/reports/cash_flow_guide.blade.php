@@ -321,32 +321,56 @@
             return;
         }
 
-        function initGuideSelect2(scope) {
-            const $root = scope ? $(scope) : $(document);
-            $root.find('.cf-guide-account-select').each(function () {
+        const placeholder = @json(__('messages.select'));
+        const dir = @json(app()->getLocale() === 'ar' ? 'rtl' : 'ltr');
+        const $dropdownParent = $('.cf-guide-page').first().length
+            ? $('.cf-guide-page').first()
+            : $(document.body);
+
+        function initGuideSelect2InPane(pane) {
+            const $pane = $(pane);
+            if (!$pane.length) {
+                return;
+            }
+
+            $pane.find('.cf-guide-account-select').each(function () {
                 const $el = $(this);
+                const currentVal = $el.val();
+
                 if ($el.hasClass('select2-hidden-accessible')) {
-                    return;
+                    $el.select2('destroy');
                 }
+
                 $el.select2({
                     width: '100%',
                     allowClear: !$el.prop('multiple'),
-                    placeholder: @json(__('messages.select')),
-                    dir: @json(app()->getLocale() === 'ar' ? 'rtl' : 'ltr'),
-                    dropdownParent: $(document.body)
+                    placeholder: placeholder,
+                    dir: dir,
+                    dropdownParent: $dropdownParent
                 });
+
+                if (currentVal !== null && currentVal !== undefined && currentVal !== '') {
+                    $el.val(currentVal).trigger('change.select2');
+                }
             });
         }
 
-        initGuideSelect2(document);
+        function initActiveGuidePane() {
+            const active = document.querySelector('.cf-guide-page .tab-pane.active.show')
+                || document.querySelector('.cf-guide-page .tab-pane.active')
+                || document.querySelector('.cf-guide-page .tab-pane');
+            if (active) {
+                initGuideSelect2InPane(active);
+            }
+        }
 
-        document.querySelectorAll('a[data-bs-toggle="tab"][href^="#cfg-sec-"]').forEach(function (tab) {
-            tab.addEventListener('shown.bs.tab', function (e) {
-                const pane = document.querySelector(e.target.getAttribute('href'));
-                if (pane) {
-                    initGuideSelect2(pane);
-                }
-            });
+        initActiveGuidePane();
+
+        $(document).on('shown.bs.tab', 'a[data-bs-toggle="tab"][href^="#cfg-sec-"]', function (e) {
+            const href = $(e.target).attr('href');
+            if (href) {
+                initGuideSelect2InPane(href);
+            }
         });
     });
 </script>
