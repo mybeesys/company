@@ -3,7 +3,17 @@
 
 @section('css')
 <style>
-    .cf-guide-page { --cfg-ink: #1e293b; --cfg-muted: #64748b; --cfg-line: #e8eef5; --cfg-soft: #f8fafc; --cfg-accent: #1B84FF; }
+    .cf-guide-page {
+        --cfg-ink: #1e293b;
+        --cfg-muted: #64748b;
+        --cfg-line: #e8eef5;
+        --cfg-soft: #f8fafc;
+        --cfg-primary: var(--bs-primary, #e9b71f);
+        --cfg-primary-rgb: var(--bs-primary-rgb, 233, 183, 31);
+        --cfg-primary-ink: var(--bs-primary-inverse, #1e2129);
+        --cfg-primary-soft: var(--bs-primary-light, #fdf6e3);
+        --cfg-primary-active: var(--bs-primary-active, #d1a41b);
+    }
     .cf-guide-page .cfg-toolbar {
         display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center;
         justify-content: space-between; margin-bottom: 1rem;
@@ -11,7 +21,9 @@
     .cf-guide-page .cfg-title { margin: 0; font-size: 1.2rem; font-weight: 700; color: var(--cfg-ink); letter-spacing: -.01em; }
     .cf-guide-page .cfg-sub { margin: .15rem 0 0; color: var(--cfg-muted); font-size: .8rem; max-width: 46rem; }
     .cf-guide-page .cfg-brief {
-        border: 1px dashed #c9daf8; background: #f5f9ff; border-radius: 10px;
+        border: 1px dashed rgba(var(--cfg-primary-rgb), .35);
+        background: var(--cfg-primary-soft);
+        border-radius: 10px;
         padding: .7rem 1rem; margin-bottom: 1rem; font-size: .82rem; color: #334155;
     }
     .cf-guide-page .cfg-brief strong { color: var(--cfg-ink); }
@@ -21,7 +33,11 @@
         font-size: .82rem;
     }
     .cf-guide-page .cfg-status.is-ok { background: #eafff3; border: 1px solid #b7f0d0; color: #0f7b46; }
-    .cf-guide-page .cfg-status.is-warn { background: #fff8e8; border: 1px solid #f5dfb0; color: #8a5a00; }
+    .cf-guide-page .cfg-status.is-warn {
+        background: var(--cfg-primary-soft);
+        border: 1px solid rgba(var(--cfg-primary-rgb), .35);
+        color: var(--cfg-primary-active);
+    }
     .cf-guide-page .cfg-shell { display: flex; flex-direction: row; gap: 1.1rem; align-items: stretch; }
     @media (max-width: 991.98px) {
         .cf-guide-page .cfg-shell { flex-direction: column; }
@@ -37,8 +53,9 @@
         padding: .7rem .85rem; margin-bottom: .25rem;
     }
     .cf-guide-page .cfg-nav .nav-link.active {
-        background: linear-gradient(135deg, #1B84FF, #0d6efd); color: #fff;
-        box-shadow: 0 6px 16px rgba(27,132,255,.22);
+        background: var(--cfg-primary);
+        color: var(--cfg-primary-ink);
+        box-shadow: 0 6px 16px rgba(var(--cfg-primary-rgb), .28);
     }
     .cf-guide-page .cfg-nav .nav-link .cfg-nav-count {
         float: inline-end; font-size: .72rem; opacity: .85; font-weight: 700;
@@ -56,7 +73,10 @@
         overflow: hidden; height: 100%; display: flex; flex-direction: column;
         transition: border-color .15s ease, box-shadow .15s ease;
     }
-    .cf-guide-page .cfg-card:hover { border-color: #cfe0f5; box-shadow: 0 4px 14px rgba(15,23,42,.04); }
+    .cf-guide-page .cfg-card:hover {
+        border-color: rgba(var(--cfg-primary-rgb), .45);
+        box-shadow: 0 4px 14px rgba(15,23,42,.04);
+    }
     .cf-guide-page .cfg-card.is-missing { border-color: #f3c6d0; }
     .cf-guide-page .cfg-card.is-locked { background: var(--cfg-soft); }
     .cf-guide-page .cfg-card-head {
@@ -71,7 +91,9 @@
     }
     .cf-guide-page .cfg-chip {
         display: inline-flex; align-items: center; gap: .25rem;
-        border-radius: 999px; padding: .12rem .45rem; background: #eef4ff; color: #3558a0;
+        border-radius: 999px; padding: .12rem .45rem;
+        background: var(--cfg-primary-soft);
+        color: var(--cfg-primary-active);
         font-weight: 600; letter-spacing: .01em;
     }
     .cf-guide-page .cfg-note { margin: 0 0 .55rem; font-size: .75rem; color: #526277; line-height: 1.45; }
@@ -81,7 +103,10 @@
         white-space: nowrap;
     }
     .cf-guide-page .cfg-badge.mapped { background: #e8fff3; color: #0f7b46; }
-    .cf-guide-page .cfg-badge.suggested { background: #fff8dd; color: #9a6b00; }
+    .cf-guide-page .cfg-badge.suggested {
+        background: var(--cfg-primary-soft);
+        color: var(--cfg-primary-active);
+    }
     .cf-guide-page .cfg-badge.missing { background: #fff5f8; color: #b42318; }
     .cf-guide-page .cfg-badge.locked { background: #eef2f6; color: #475569; }
     .cf-guide-page .select2-container .select2-selection--single { min-height: 38px; border-radius: 8px; }
