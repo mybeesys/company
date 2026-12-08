@@ -8,6 +8,7 @@ use Modules\Accounting\Http\Controllers\AccountingSettingsController;
 use Modules\Accounting\Http\Controllers\FinancialYearPagesController;
 use Modules\Accounting\Http\Controllers\FinancialYearSettingsController;
 use Modules\Accounting\Http\Controllers\AccountsRoutingController;
+use Modules\Accounting\Http\Controllers\CashFlowGuideController;
 use Modules\Accounting\Http\Controllers\ContactAccountSettingsController;
 use Modules\Accounting\Http\Controllers\CostCenterConrollerController;
 use Modules\Accounting\Http\Controllers\JournalEntryController;
@@ -400,6 +401,12 @@ Route::middleware([
         Route::get('cash-flow', [AccountingReportsController::class, 'cash_flow'])
             ->middleware($perm($cf['show']))
             ->name('cash-flow');
+        Route::get('cash-flow/guide', [CashFlowGuideController::class, 'show'])
+            ->middleware($perm($cf['show']))
+            ->name('cash-flow.guide');
+        Route::post('cash-flow/guide', [CashFlowGuideController::class, 'store'])
+            ->middleware($perm($cf['show']))
+            ->name('cash-flow.guide.store');
         Route::get('cash-flow-export-pdf', [AccountingReportsController::class, 'cashFlowExportPdf'])
             ->middleware($perm($cf['print']))
             ->name('cash-flow-export-pdf');

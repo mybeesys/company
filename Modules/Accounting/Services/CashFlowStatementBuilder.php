@@ -7,6 +7,7 @@ namespace Modules\Accounting\Services;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 use Modules\Accounting\Models\AccountingAccount;
+use Modules\Accounting\Models\CashFlowLineMap;
 use Modules\Accounting\Support\CashFlowFormula;
 use Modules\Accounting\Support\CashFlowStatementBlueprint;
 
@@ -16,6 +17,34 @@ use Modules\Accounting\Support\CashFlowStatementBlueprint;
  */
 final class CashFlowStatementBuilder
 {
+    /** @var array<string, list<int>> */
+    private array $savedMaps = [];
+
+    /**
+     * Auto-resolve roots for a blueprint line (ignores saved guide maps).
+     *
+     * @param  Collection<int, AccountingAccount>|null  $accounts
+     * @return Collection<int, AccountingAccount>
+     */
+    public function suggestRootsForKey(string $lineKey, ?Collection $accounts = null): Collection
+    {
+        $line = null;
+        foreach (CashFlowStatementBlueprint::lines() as $candidate) {
+            if ((string) ($candidate['key'] ?? '') === $lineKey) {
+                $line = $candidate;
+                break;
+            }
+        }
+        if ($line === null) {
+            return collect();
+        }
+
+        $accounts ??= $this->loadAccounts();
+        $byGl = $accounts->keyBy(fn ($a) => (string) $a->gl_code);
+
+        return $this->resolveAccounts($line, $byGl, $accounts, ignoreSaved: true);
+    }
+
     /**
      * @param  list<int|string>  $costCenterIds
      * @return array{
@@ -46,6 +75,7 @@ final class CashFlowStatementBuilder
         $byGl = $accounts->keyBy(fn ($a) => (string) $a->gl_code);
         $byId = $accounts->keyBy(fn ($a) => (int) $a->id);
         $engine = new CashFlowAmountEngine($startDate, $endDate, array_values(array_filter($costCenterIds)));
+        $this->savedMaps = $this->loadSavedMaps();
 
         $rows = [];
         $linked = 0;
@@ -353,16 +383,27 @@ final class CashFlowStatementBuilder
     }
 
     /**
-     * Resolve by account name first (accountant rule), then GL prefixes.
+     * Resolve by saved guide map first, then account name / GL prefixes.
      *
      * @param  array<string, mixed>  $line
      * @param  Collection<string, AccountingAccount>  $byGl
      * @param  Collection<int, AccountingAccount>  $all
      * @return Collection<int, AccountingAccount>
      */
-    private function resolveAccounts(array $line, Collection $byGl, Collection $all): Collection
-    {
+    private function resolveAccounts(
+        array $line,
+        Collection $byGl,
+        Collection $all,
+        bool $ignoreSaved = false
+    ): Collection {
         $key = (string) ($line['key'] ?? '');
+
+        if (! $ignoreSaved) {
+            $saved = $this->accountsFromSavedMap($key, $all);
+            if ($saved->isNotEmpty()) {
+                return $saved;
+            }
+        }
 
         // Operating add-backs: expense accounts only (مصروف), never مجمع / BS allowance.
         if ($key === 'depreciation') {
@@ -516,6 +557,42 @@ final class CashFlowStatementBuilder
         }
 
         return $this->resolvePrefixAccounts($line['gl_prefixes'] ?? [], $byGl, $all);
+    }
+
+    /**
+     * @return Collection<int, AccountingAccount>
+     */
+    private function accountsFromSavedMap(string $key, Collection $all): Collection
+    {
+        $ids = $this->savedMaps[$key] ?? [];
+        if ($ids === []) {
+            return collect();
+        }
+
+        $idSet = array_fill_keys(array_map('intval', $ids), true);
+
+        return $all->filter(fn ($a) => isset($idSet[(int) $a->id]))->values();
+    }
+
+    /**
+     * @return array<string, list<int>>
+     */
+    private function loadSavedMaps(): array
+    {
+        if (! Schema::hasTable('cash_flow_line_maps')) {
+            return [];
+        }
+
+        $out = [];
+        foreach (CashFlowLineMap::query()->get() as $row) {
+            /** @var CashFlowLineMap $row */
+            $ids = $row->normalizedAccountIds();
+            if ($ids !== []) {
+                $out[$row->line_key] = $ids;
+            }
+        }
+
+        return $out;
     }
 
     /**

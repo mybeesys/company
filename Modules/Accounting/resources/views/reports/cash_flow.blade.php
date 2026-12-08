@@ -19,6 +19,10 @@
 <div class="container-fluid cash-flow-wrap" id="cash-flow-report">
     @include('accounting::reports.partials.inventory_policy_notice')
 
+    @if(session('status'))
+        <div class="alert alert-success py-2 no-print">{{ session('status') }}</div>
+    @endif
+
     <div class="cf-report-banner no-print">
         <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
             <div class="flex-grow-1 min-w-0">
@@ -38,6 +42,9 @@
                 @endif
             </div>
             <div class="d-flex flex-wrap gap-2 flex-shrink-0">
+                <a href="{{ route('cash-flow.guide') }}" class="btn btn-sm btn-primary">
+                    <i class="fa fa-sitemap me-1"></i>@lang('accounting::lang.cf_guide_title')
+                </a>
                 <button type="button" class="btn btn-sm btn-light-primary" id="cfExpandAll">@lang('accounting::lang.cf_expand_all')</button>
                 <button type="button" class="btn btn-sm btn-light" id="cfCollapseAll">@lang('accounting::lang.cf_collapse_all')</button>
                 @dashboardcan(\Modules\Accounting\Support\AccountingPermissions::CASH_FLOW_PRINT)
