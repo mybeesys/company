@@ -79,13 +79,9 @@ final class CashFlowStatementBuilder
 
             // Prior-period resolve is name/32401-strict above — postable descendants only of that match.
             $accountIds = $this->collectPostableIds($resolved, $accounts);
+            $accountIds = $this->refineAccountIdsForLine((string) $line['key'], $accountIds, $accounts, $engine);
             $amount = null;
             if (! in_array($formula, [CashFlowFormula::SECTION_NET, CashFlowFormula::NET_CHANGE, CashFlowFormula::NONE], true)) {
-                $relatedDep = 0.0;
-                if ($formula === CashFlowFormula::INVESTING_CAPEX) {
-                    $relatedDep = (float) ($amountsByKey['depreciation'] ?? 0)
-                        + (float) ($amountsByKey['amortization'] ?? 0);
-                }
                 if ($formula === CashFlowFormula::PL_NET) {
                     // Accountant rule: ALL period revenues & expenses (not a fixed leaf list).
                     $amount = $engine->periodAllPlNet($accounts);
@@ -97,7 +93,7 @@ final class CashFlowStatementBuilder
                         ->values()
                         ->all();
                 } else {
-                    $amount = $engine->compute($formula, $accountIds, $byId, $relatedDep);
+                    $amount = $engine->compute($formula, $accountIds, $byId);
                 }
                 $amountsByKey[$line['key']] = $amount;
             }
@@ -126,6 +122,19 @@ final class CashFlowStatementBuilder
                     $children = $resolved->values();
                 }
 
+                // Keep zakat off the taxes payable drill-down (own WC line).
+                if ((string) $line['key'] === 'wc_tax_payable') {
+                    $children = $children->filter(fn ($c) => ! $engine->isZakatAccount($c))->values();
+                }
+
+                // Investing drill-down: gross assets only (no accum. dep / amort).
+                if (str_starts_with((string) $line['key'], 'inv_')) {
+                    $children = $children->filter(function ($c) use ($engine) {
+                        return ! $engine->isAccumDepOrAmortGl($c)
+                            && ! $engine->isAccumulatedOrAllowanceName($c);
+                    })->values();
+                }
+
                 $childCount = 0;
                 foreach ($children as $child) {
                     if ($childCount >= 80) {
@@ -134,11 +143,16 @@ final class CashFlowStatementBuilder
                     $childLabel = $locale === 'ar'
                         ? ($child->name_ar ?: $child->name_en)
                         : ($child->name_en ?: $child->name_ar);
-                    $childIds = $this->collectPostableIds(collect([$child]), $accounts);
+                    $childIds = $this->refineAccountIdsForLine(
+                        (string) $line['key'],
+                        $this->collectPostableIds(collect([$child]), $accounts),
+                        $accounts,
+                        $engine
+                    );
                     if ($formula === CashFlowFormula::PL_NET) {
                         $childAmount = $engine->periodPlNet($childIds, $byId);
                     } else {
-                        $childAmount = $engine->compute($formula, $childIds, $byId, 0.0);
+                        $childAmount = $engine->compute($formula, $childIds, $byId);
                     }
                     $rows[] = [
                         'key' => $line['key'].'::'.$child->gl_code,
@@ -392,8 +406,59 @@ final class CashFlowStatementBuilder
             return $exact->isNotEmpty() ? $exact : $byName;
         }
 
-        // Broad P&L / cash / WC families are safer by GL tree than free-text names.
-        // WC assets → open − close; WC liabilities (مصاريف مستحقة … نهاية الخدمة) → close − open.
+        if ($key === 'wc_tax_payable') {
+            // Taxes & duties payable — never include الزكاة (separate line).
+            $target = $this->normalizeName('ضرائب ورسوم دائنة');
+            $byName = $all->filter(function ($a) use ($target) {
+                $ar = $this->normalizeName((string) ($a->name_ar ?? ''));
+                $en = $this->normalizeName((string) ($a->name_en ?? ''));
+
+                return $ar === $target
+                    || str_contains($ar, $target)
+                    || (str_contains($en, 'taxes') && str_contains($en, 'payable'));
+            })->values();
+
+            if ($byName->isNotEmpty()) {
+                $exact = $byName->filter(function ($a) use ($target) {
+                    return $this->normalizeName((string) ($a->name_ar ?? '')) === $target;
+                })->values();
+
+                return $exact->isNotEmpty() ? $exact : $byName;
+            }
+
+            return $this->resolvePrefixAccounts(['213'], $byGl, $all);
+        }
+
+        if ($key === 'wc_zakat') {
+            $needles = [
+                $this->normalizeName('الزكاة الشرعية'),
+                $this->normalizeName('زكاة مستحقة'),
+                $this->normalizeName('زكاة شرعية'),
+            ];
+            $byName = $all->filter(function ($a) use ($needles) {
+                $hay = $this->normalizeName(($a->name_ar ?? '').' '.($a->name_en ?? ''));
+                if (str_contains($hay, 'zakat')) {
+                    return true;
+                }
+                foreach ($needles as $n) {
+                    if ($n !== '' && str_contains($hay, $n)) {
+                        return true;
+                    }
+                }
+
+                return str_contains($hay, 'زكاه');
+            })->values();
+
+            if ($byName->isNotEmpty()) {
+                return $byName;
+            }
+
+            return $this->resolvePrefixAccounts(['21304'], $byGl, $all);
+        }
+
+        // Broad P&L / cash / WC / investing families are safer by GL tree than free-text names.
+        // WC assets → open − close; WC liabilities → close − open.
+        // Investing PPE/intangibles: full family roots (مباني + آلات + معدات…), never name-narrowed.
         $prefixOnly = in_array($key, [
             'net_profit_before_zakat',
             'cash_opening',
@@ -407,7 +472,6 @@ final class CashFlowStatementBuilder
             'wc_tax_receivable',
             'wc_accrued_expenses',
             'wc_trade_payables',
-            'wc_tax_payable',
             'wc_short_term_employee',
             'wc_customer_advances',
             'wc_st_loans',
@@ -416,6 +480,14 @@ final class CashFlowStatementBuilder
             'wc_partner_current',
             'wc_lt_provisions',
             'wc_eosb',
+            'inv_ppe_purchase',
+            'inv_ppe_sale',
+            'inv_intangible_purchase',
+            'inv_intangible_disposal',
+            'inv_rou',
+            'inv_lt_investments',
+            'inv_lt_deposits',
+            'inv_cwip',
         ], true);
 
         if (! $prefixOnly) {
@@ -591,6 +663,59 @@ final class CashFlowStatementBuilder
         }
 
         return $found->unique('id')->values();
+    }
+
+    /**
+     * Post-resolve account ID filters for accountant cash-flow rules.
+     *
+     * @param  list<int>  $accountIds
+     * @param  Collection<int, AccountingAccount>  $all
+     * @return list<int>
+     */
+    private function refineAccountIdsForLine(
+        string $key,
+        array $accountIds,
+        Collection $all,
+        CashFlowAmountEngine $engine
+    ): array {
+        if ($accountIds === []) {
+            return [];
+        }
+
+        $byId = $all->keyBy(fn ($a) => (int) $a->id);
+
+        if ($key === 'wc_tax_payable') {
+            return array_values(array_filter($accountIds, function ($id) use ($byId, $engine) {
+                $acc = $byId->get((int) $id);
+
+                return $acc && ! $engine->isZakatAccount($acc);
+            }));
+        }
+
+        if ($key === 'wc_zakat') {
+            return array_values(array_filter($accountIds, function ($id) use ($byId, $engine) {
+                $acc = $byId->get((int) $id);
+
+                return $acc && $engine->isZakatAccount($acc);
+            }));
+        }
+
+        // Investing: gross cost accounts only — never مجمع الإهلاك / مجمع الإطفاء.
+        if (str_starts_with($key, 'inv_')) {
+            return array_values(array_filter($accountIds, function ($id) use ($byId, $engine) {
+                $acc = $byId->get((int) $id);
+                if (! $acc) {
+                    return false;
+                }
+                if ($engine->isAccumDepOrAmortGl($acc) || $engine->isAccumulatedOrAllowanceName($acc)) {
+                    return false;
+                }
+
+                return true;
+            }));
+        }
+
+        return array_values($accountIds);
     }
 
     /**

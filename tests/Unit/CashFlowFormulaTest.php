@@ -33,6 +33,10 @@ class CashFlowFormulaTest extends TestCase
             CashFlowFormula::WC_LIABILITY,
             CashFlowFormula::normalize('wc_eosb', 'wc_liability')
         );
+        $this->assertSame(
+            CashFlowFormula::WC_LIABILITY,
+            CashFlowFormula::normalize('wc_zakat', 'wc_liability')
+        );
     }
 
     public function test_structure_keys_map_to_investing_and_financing_formulas(): void
@@ -44,6 +48,14 @@ class CashFlowFormulaTest extends TestCase
         $this->assertSame(
             CashFlowFormula::INVESTING_PROCEEDS,
             CashFlowFormula::normalize('inv_ppe_sale', 'structure')
+        );
+        $this->assertSame(
+            CashFlowFormula::INVESTING_ASSET,
+            CashFlowFormula::normalize('inv_rou', 'structure')
+        );
+        $this->assertSame(
+            CashFlowFormula::INVESTING_ASSET,
+            CashFlowFormula::normalize('inv_lt_investments', 'structure')
         );
         $this->assertSame(
             CashFlowFormula::FINANCING_INFLOW,
