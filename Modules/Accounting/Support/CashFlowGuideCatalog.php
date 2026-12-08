@@ -114,14 +114,11 @@ final class CashFlowGuideCatalog
 
     public static function allowsMultiple(string $key): bool
     {
+        // Only cash roots commonly need several parents (صندوق + بنوك).
+        // Other lines stay single Select2 to avoid native multi-list UI.
         return in_array($key, [
             'cash_opening',
             'cash_closing',
-            'wc_tax_payable',
-            'depreciation',
-            'amortization',
-            'inventory_obsolescence_provision',
-            'doubtful_debts_provision',
         ], true);
     }
 

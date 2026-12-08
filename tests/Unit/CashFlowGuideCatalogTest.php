@@ -34,5 +34,6 @@ class CashFlowGuideCatalogTest extends TestCase
 
         $this->assertTrue(CashFlowGuideCatalog::allowsMultiple('cash_opening'));
         $this->assertFalse(CashFlowGuideCatalog::allowsMultiple('wc_inventory'));
+        $this->assertFalse(CashFlowGuideCatalog::allowsMultiple('inventory_obsolescence_provision'));
     }
 }

@@ -228,17 +228,24 @@
 </div>
 @stop
 
-@section('scripts')
+@section('script')
 <script>
     $(function () {
-        if ($.fn.select2) {
-            $('.cf-guide-account-select').select2({
-                width: '100%',
-                allowClear: true,
-                placeholder: @json(__('messages.select')),
-                dir: @json(app()->getLocale() === 'ar' ? 'rtl' : 'ltr')
-            });
+        if (!window.jQuery || !$.fn.select2) {
+            return;
         }
+        $('.cf-guide-account-select').each(function () {
+            const $el = $(this);
+            $el.select2({
+                width: '100%',
+                allowClear: !$el.prop('multiple'),
+                placeholder: @json(__('messages.select')),
+                dir: @json(app()->getLocale() === 'ar' ? 'rtl' : 'ltr'),
+                dropdownParent: $el.closest('.cf-guide-line').length
+                    ? $el.closest('.cf-guide-line')
+                    : $(document.body)
+            });
+        });
     });
 </script>
 @stop
