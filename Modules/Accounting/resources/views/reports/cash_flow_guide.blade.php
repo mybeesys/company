@@ -3,33 +3,93 @@
 
 @section('css')
 <style>
-    .cf-guide-wrap { max-width: 1100px; }
-    .cf-guide-hero {
-        border-radius: 14px;
-        padding: 1.25rem 1.5rem;
-        background: linear-gradient(135deg, #f4f8fb 0%, #eef5f1 55%, #f7f3ea 100%);
-        border: 1px solid rgba(27, 132, 255, 0.08);
-        margin-bottom: 1.25rem;
+    .cf-guide-page { --cfg-ink: #1e293b; --cfg-muted: #64748b; --cfg-line: #e8eef5; --cfg-soft: #f8fafc; --cfg-accent: #1B84FF; }
+    .cf-guide-page .cfg-toolbar {
+        display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center;
+        justify-content: space-between; margin-bottom: 1rem;
     }
-    .cf-guide-hero h1 { font-size: 1.45rem; font-weight: 700; margin: 0 0 .35rem; color: #1e293b; }
-    .cf-guide-section-card { border: 1px solid #e8eef5; border-radius: 12px; margin-bottom: 1rem; overflow: hidden; }
-    .cf-guide-section-card .card-header {
-        background: #f8fafc;
-        border-bottom: 1px solid #e8eef5;
-        padding: .85rem 1.1rem;
+    .cf-guide-page .cfg-title { margin: 0; font-size: 1.2rem; font-weight: 700; color: var(--cfg-ink); letter-spacing: -.01em; }
+    .cf-guide-page .cfg-sub { margin: .15rem 0 0; color: var(--cfg-muted); font-size: .8rem; max-width: 46rem; }
+    .cf-guide-page .cfg-brief {
+        border: 1px dashed #c9daf8; background: #f5f9ff; border-radius: 10px;
+        padding: .7rem 1rem; margin-bottom: 1rem; font-size: .82rem; color: #334155;
     }
-    .cf-guide-line {
-        border-bottom: 1px solid #f1f5f9;
-        padding: 1rem 1.1rem;
+    .cf-guide-page .cfg-brief strong { color: var(--cfg-ink); }
+    .cf-guide-page .cfg-status {
+        border-radius: 10px; padding: .65rem 1rem; margin-bottom: 1rem;
+        display: flex; flex-wrap: wrap; gap: .5rem 1.25rem; align-items: center; justify-content: space-between;
+        font-size: .82rem;
     }
-    .cf-guide-line:last-child { border-bottom: 0; }
-    .cf-guide-line.locked { background: #fcfcfd; opacity: .92; }
-    .cf-guide-formula { font-size: .78rem; color: #64748b; }
-    .cf-guide-hint { font-size: .8rem; color: #64748b; margin-top: .35rem; }
-    .cf-guide-badge-mapped { background: #e8fff3; color: #0f7b46; }
-    .cf-guide-badge-suggested { background: #fff8dd; color: #9a6b00; }
-    .cf-guide-badge-missing { background: #fff5f8; color: #b42318; }
-    .cf-guide-badge-locked { background: #f1f5f9; color: #475569; }
+    .cf-guide-page .cfg-status.is-ok { background: #eafff3; border: 1px solid #b7f0d0; color: #0f7b46; }
+    .cf-guide-page .cfg-status.is-warn { background: #fff8e8; border: 1px solid #f5dfb0; color: #8a5a00; }
+    .cf-guide-page .cfg-shell { display: flex; flex-direction: row; gap: 1.1rem; align-items: stretch; }
+    @media (max-width: 991.98px) {
+        .cf-guide-page .cfg-shell { flex-direction: column; }
+    }
+    .cf-guide-page .cfg-nav {
+        flex: 0 0 200px; min-width: 180px;
+        border-radius: 12px; background: #fff; box-shadow: 0 1px 2px rgba(15,23,42,.04);
+        border: 1px solid var(--cfg-line); padding: .75rem; align-self: flex-start;
+        position: sticky; top: 1rem;
+    }
+    .cf-guide-page .cfg-nav .nav-link {
+        border-radius: 8px; color: #334155; font-size: .86rem; font-weight: 600;
+        padding: .7rem .85rem; margin-bottom: .25rem;
+    }
+    .cf-guide-page .cfg-nav .nav-link.active {
+        background: linear-gradient(135deg, #1B84FF, #0d6efd); color: #fff;
+        box-shadow: 0 6px 16px rgba(27,132,255,.22);
+    }
+    .cf-guide-page .cfg-nav .nav-link .cfg-nav-count {
+        float: inline-end; font-size: .72rem; opacity: .85; font-weight: 700;
+    }
+    .cf-guide-page .cfg-panel { flex: 1 1 auto; min-width: 0; }
+    .cf-guide-page .cfg-actions {
+        display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: .85rem;
+    }
+    .cf-guide-page .cfg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+    @media (max-width: 767.98px) {
+        .cf-guide-page .cfg-grid { grid-template-columns: 1fr; }
+    }
+    .cf-guide-page .cfg-card {
+        border: 1px solid var(--cfg-line); border-radius: 10px; background: #fff;
+        overflow: hidden; height: 100%; display: flex; flex-direction: column;
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+    .cf-guide-page .cfg-card:hover { border-color: #cfe0f5; box-shadow: 0 4px 14px rgba(15,23,42,.04); }
+    .cf-guide-page .cfg-card.is-missing { border-color: #f3c6d0; }
+    .cf-guide-page .cfg-card.is-locked { background: var(--cfg-soft); }
+    .cf-guide-page .cfg-card-head {
+        display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem;
+        min-height: 46px; padding: .55rem .8rem; background: #f9f9f9; border-bottom: 1px solid var(--cfg-line);
+    }
+    .cf-guide-page .cfg-card-title { margin: 0; font-size: .86rem; font-weight: 700; color: var(--cfg-ink); line-height: 1.35; }
+    .cf-guide-page .cfg-card-body { padding: .7rem .8rem .8rem; flex: 1 1 auto; }
+    .cf-guide-page .cfg-meta {
+        display: flex; flex-wrap: wrap; gap: .35rem .55rem; align-items: center;
+        margin: 0 0 .55rem; font-size: .72rem; color: var(--cfg-muted);
+    }
+    .cf-guide-page .cfg-chip {
+        display: inline-flex; align-items: center; gap: .25rem;
+        border-radius: 999px; padding: .12rem .45rem; background: #eef4ff; color: #3558a0;
+        font-weight: 600; letter-spacing: .01em;
+    }
+    .cf-guide-page .cfg-note { margin: 0 0 .55rem; font-size: .75rem; color: #526277; line-height: 1.45; }
+    .cf-guide-page .cfg-label { font-size: .75rem; font-weight: 600; color: #475569; margin-bottom: .25rem; }
+    .cf-guide-page .cfg-badge {
+        flex-shrink: 0; border-radius: 999px; padding: .18rem .5rem; font-size: .68rem; font-weight: 700;
+        white-space: nowrap;
+    }
+    .cf-guide-page .cfg-badge.mapped { background: #e8fff3; color: #0f7b46; }
+    .cf-guide-page .cfg-badge.suggested { background: #fff8dd; color: #9a6b00; }
+    .cf-guide-page .cfg-badge.missing { background: #fff5f8; color: #b42318; }
+    .cf-guide-page .cfg-badge.locked { background: #eef2f6; color: #475569; }
+    .cf-guide-page .select2-container .select2-selection--single { min-height: 38px; border-radius: 8px; }
+    .cf-guide-page .select2-container .select2-selection--multiple { min-height: 38px; border-radius: 8px; }
+    .cf-guide-page .cfg-foot-actions {
+        display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1.1rem; padding-top: .85rem;
+        border-top: 1px solid var(--cfg-line);
+    }
 </style>
 @stop
 
@@ -39,190 +99,191 @@
     $fp = $fingerprint ?? ($guide['fingerprint'] ?? []);
     $isDefaultLike = !empty($fp['is_default_like']);
     $matchPct = round(((float) ($fp['match_ratio'] ?? 0)) * 100);
+    $sections = $guide['sections'] ?? [];
 @endphp
 
-<div class="container-fluid cf-guide-wrap">
-    <div class="cf-guide-hero">
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
-            <div class="flex-grow-1 min-w-0">
-                <div class="text-muted small mb-1">@lang('accounting::lang.cash_flow_statement')</div>
-                <h1>@lang('accounting::lang.cf_guide_title')</h1>
-                <p class="text-muted small mb-0">@lang('accounting::lang.cf_guide_intro')</p>
-            </div>
-            <div class="d-flex flex-wrap gap-2 flex-shrink-0">
-                <a href="{{ route('cash-flow') }}" class="btn btn-sm btn-light">@lang('accounting::lang.cf_guide_back_report')</a>
-            </div>
+<div class="container-fluid cf-guide-page">
+    <div class="cfg-toolbar">
+        <div class="min-w-0">
+            <div class="text-muted small">@lang('accounting::lang.cash_flow_statement')</div>
+            <h1 class="cfg-title">@lang('accounting::lang.cf_guide_title')</h1>
+            <p class="cfg-sub">@lang('accounting::lang.cf_guide_intro')</p>
         </div>
+        <a href="{{ route('cash-flow') }}" class="btn btn-sm btn-light">@lang('accounting::lang.cf_guide_back_report')</a>
     </div>
 
     @if(session('status'))
-        <div class="alert alert-success py-2">{{ session('status') }}</div>
+        <div class="alert alert-success py-2 mb-3">{{ session('status') }}</div>
     @endif
 
     @if(empty($guide['table_ready']))
-        <div class="alert alert-warning">
-            @lang('accounting::lang.cf_guide_migration_needed')
-        </div>
+        <div class="alert alert-warning py-2 mb-3">@lang('accounting::lang.cf_guide_migration_needed')</div>
     @endif
 
-    <div class="card border-0 shadow-sm mb-4">
-        <div class="card-body">
-            <h5 class="fw-bold mb-2">@lang('accounting::lang.cf_guide_what_title')</h5>
-            <p class="text-muted mb-2">@lang('accounting::lang.cf_guide_what_body')</p>
-            <ul class="text-muted small mb-0">
-                <li>@lang('accounting::lang.cf_guide_what_op')</li>
-                <li>@lang('accounting::lang.cf_guide_what_inv')</li>
-                <li>@lang('accounting::lang.cf_guide_what_fin')</li>
-                <li>@lang('accounting::lang.cf_guide_what_cash')</li>
-            </ul>
-        </div>
+    <div class="cfg-brief">
+        <strong>@lang('accounting::lang.cf_guide_what_title')</strong>
+        — @lang('accounting::lang.cf_guide_what_body')
+        <span class="text-muted">
+            @lang('accounting::lang.cf_guide_what_op')
+            · @lang('accounting::lang.cf_guide_what_inv')
+            · @lang('accounting::lang.cf_guide_what_fin')
+            · @lang('accounting::lang.cf_guide_what_cash')
+        </span>
     </div>
 
-    <div class="alert {{ $isDefaultLike ? 'alert-success' : 'alert-warning' }}">
-        <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start">
-            <div>
-                <strong>
-                    @if($isDefaultLike)
-                        @lang('accounting::lang.cf_guide_coa_default_like')
-                    @else
-                        @lang('accounting::lang.cf_guide_coa_custom')
-                    @endif
-                </strong>
-                <div class="small mt-1">
-                    @lang('accounting::lang.cf_guide_coa_match', ['pct' => $matchPct])
-                    @if(!empty($fp['missing']))
-                        <span class="d-block mt-1">
-                            @lang('accounting::lang.cf_guide_coa_missing_sigs'):
-                            {{ implode(', ', $fp['missing']) }}
-                        </span>
-                    @endif
-                </div>
-                @if(!$isDefaultLike)
-                    <div class="small mt-2 fw-semibold">
-                        @lang('accounting::lang.cf_guide_coa_custom_note')
-                    </div>
+    <div class="cfg-status {{ $isDefaultLike ? 'is-ok' : 'is-warn' }}">
+        <div class="min-w-0">
+            <strong>
+                @if($isDefaultLike)
+                    @lang('accounting::lang.cf_guide_coa_default_like')
+                @else
+                    @lang('accounting::lang.cf_guide_coa_custom')
                 @endif
-            </div>
-            <div class="small text-nowrap">
-                @lang('accounting::lang.cf_guide_mapped_count', ['count' => $guide['mapped_count'] ?? 0])
-                <span class="mx-1">·</span>
-                @lang('accounting::lang.cf_guide_missing_count', ['count' => $guide['missing_count'] ?? 0])
-            </div>
+            </strong>
+            <span class="mx-1">·</span>
+            @lang('accounting::lang.cf_guide_coa_match', ['pct' => $matchPct])
+            @if(!$isDefaultLike)
+                <div class="mt-1">@lang('accounting::lang.cf_guide_coa_custom_note')</div>
+            @endif
+            @if(!empty($fp['missing']))
+                <div class="mt-1 opacity-75">
+                    @lang('accounting::lang.cf_guide_coa_missing_sigs'): {{ implode(', ', $fp['missing']) }}
+                </div>
+            @endif
+        </div>
+        <div class="text-nowrap fw-semibold">
+            @lang('accounting::lang.cf_guide_mapped_count', ['count' => $guide['mapped_count'] ?? 0])
+            <span class="mx-1">·</span>
+            @lang('accounting::lang.cf_guide_missing_count', ['count' => $guide['missing_count'] ?? 0])
         </div>
     </div>
 
     <form method="POST" action="{{ route('cash-flow.guide.store') }}" id="cfGuideForm">
         @csrf
 
-        <div class="d-flex flex-wrap gap-2 mb-3">
-            <button type="submit" name="guide_action" value="save" class="btn btn-primary btn-sm" @disabled(empty($guide['table_ready']))>
-                @lang('accounting::lang.cf_guide_save')
-            </button>
-            <button type="submit" name="guide_action" value="seed_empty" class="btn btn-light-primary btn-sm" @disabled(empty($guide['table_ready']))>
-                @lang('accounting::lang.cf_guide_seed_empty')
-            </button>
-            <button type="submit" name="guide_action" value="seed_overwrite" class="btn btn-light btn-sm" @disabled(empty($guide['table_ready']))>
-                @lang('accounting::lang.cf_guide_seed_overwrite')
-            </button>
-        </div>
-
-        @foreach(($guide['sections'] ?? []) as $section)
-            @php
-                $secLabel = $locale === 'ar' ? ($section['label_ar'] ?? '') : ($section['label_en'] ?? '');
-            @endphp
-            <div class="cf-guide-section-card card">
-                <div class="card-header d-flex justify-content-between align-items-center">
-                    <h6 class="mb-0 fw-bold">{{ $secLabel }}</h6>
-                    @if(($section['missing_count'] ?? 0) > 0)
-                        <span class="badge cf-guide-badge-missing">
-                            @lang('accounting::lang.cf_guide_section_missing', ['count' => $section['missing_count']])
-                        </span>
-                    @endif
-                </div>
-                <div class="card-body p-0">
-                    @foreach(($section['lines'] ?? []) as $line)
-                        @php
-                            $label = $locale === 'ar' ? $line['label_ar'] : $line['label_en'];
-                            $hint = $locale === 'ar' ? $line['hint_ar'] : $line['hint_en'];
-                            $selected = $line['saved_account_ids'] !== []
-                                ? $line['saved_account_ids']
-                                : ($line['suggested_account_ids'] ?? []);
-                            $multiple = !empty($line['allow_multiple']);
-                            $status = $line['status'] ?? 'missing';
-                            $badgeClass = match ($status) {
-                                'mapped' => 'cf-guide-badge-mapped',
-                                'suggested' => 'cf-guide-badge-suggested',
-                                'missing' => 'cf-guide-badge-missing',
-                                default => 'cf-guide-badge-locked',
-                            };
-                            $badgeLabel = match ($status) {
-                                'mapped' => __('accounting::lang.cf_guide_status_mapped'),
-                                'suggested' => __('accounting::lang.cf_guide_status_suggested'),
-                                'missing' => __('accounting::lang.cf_guide_status_missing'),
-                                default => __('accounting::lang.cf_guide_status_locked'),
-                            };
-                            if (empty($line['mappable'])) {
-                                $badgeClass = 'cf-guide-badge-locked';
-                                $badgeLabel = __('accounting::lang.cf_guide_status_locked');
-                            }
-                        @endphp
-                        <div class="cf-guide-line {{ empty($line['mappable']) ? 'locked' : '' }}">
-                            <div class="d-flex flex-wrap justify-content-between gap-2 align-items-start mb-2">
-                                <div>
-                                    <div class="fw-semibold">{{ $label }}</div>
-                                    <div class="cf-guide-formula">{{ $line['formula_label'] ?? '' }}</div>
-                                    <div class="cf-guide-hint">{{ $hint }}</div>
-                                </div>
-                                <span class="badge {{ $badgeClass }}">{{ $badgeLabel }}</span>
-                            </div>
-
-                            @if(!empty($line['mappable']))
-                                <label class="form-label small mb-1">@lang('accounting::lang.account')</label>
-                                <select
-                                    class="form-select form-select-sm cf-guide-account-select"
-                                    name="maps[{{ $line['key'] }}]{{ $multiple ? '[]' : '' }}"
-                                    @if($multiple) multiple @endif
-                                    data-placeholder="@lang('messages.select')"
-                                >
-                                    @unless($multiple)
-                                        <option value="">@lang('messages.select')</option>
-                                    @endunless
-                                    @foreach($accounts as $account)
-                                        @php
-                                            $optLabel = $locale === 'ar'
-                                                ? trim(($account->gl_code ?? '').' - '.($account->name_ar ?: $account->name_en))
-                                                : trim(($account->gl_code ?? '').' - '.($account->name_en ?: $account->name_ar));
-                                            $isSelected = in_array((int) $account->id, array_map('intval', $selected), true);
-                                        @endphp
-                                        <option value="{{ $account->id }}" @selected($isSelected)>{{ $optLabel }}</option>
-                                    @endforeach
-                                </select>
-                                @if(!empty($line['gl_prefixes']))
-                                    <div class="form-text">
-                                        @lang('accounting::lang.cf_guide_expected_prefix'):
-                                        {{ implode(', ', $line['gl_prefixes']) }}
-                                    </div>
-                                @endif
-                            @else
-                                <div class="small text-muted">
-                                    @if(($line['locked_reason'] ?? '') === 'pl_net_auto')
-                                        @lang('accounting::lang.cf_guide_locked_pl_net')
-                                    @else
-                                        @lang('accounting::lang.cf_guide_locked_derived')
-                                    @endif
-                                </div>
+        <div class="cfg-shell">
+            <ul class="nav nav-pills flex-md-column cfg-nav" role="tablist">
+                @foreach($sections as $i => $section)
+                    @php
+                        $secLabel = $locale === 'ar' ? ($section['label_ar'] ?? '') : ($section['label_en'] ?? '');
+                        $paneId = 'cfg-sec-'.$section['key'];
+                    @endphp
+                    <li class="nav-item w-100" role="presentation">
+                        <a class="nav-link {{ $i === 0 ? 'active' : '' }}"
+                           data-bs-toggle="tab"
+                           href="#{{ $paneId }}"
+                           role="tab"
+                           aria-selected="{{ $i === 0 ? 'true' : 'false' }}">
+                            {{ $secLabel }}
+                            @if(($section['missing_count'] ?? 0) > 0)
+                                <span class="cfg-nav-count">{{ $section['missing_count'] }}</span>
                             @endif
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+
+            <div class="cfg-panel tab-content">
+                <div class="cfg-actions">
+                    <button type="submit" name="guide_action" value="save" class="btn btn-primary btn-sm" @disabled(empty($guide['table_ready']))>
+                        @lang('accounting::lang.cf_guide_save')
+                    </button>
+                    <button type="submit" name="guide_action" value="seed_empty" class="btn btn-light-primary btn-sm" @disabled(empty($guide['table_ready']))>
+                        @lang('accounting::lang.cf_guide_seed_empty')
+                    </button>
+                    <button type="submit" name="guide_action" value="seed_overwrite" class="btn btn-light btn-sm" @disabled(empty($guide['table_ready']))>
+                        @lang('accounting::lang.cf_guide_seed_overwrite')
+                    </button>
+                </div>
+
+                @foreach($sections as $i => $section)
+                    @php $paneId = 'cfg-sec-'.$section['key']; @endphp
+                    <div class="tab-pane fade {{ $i === 0 ? 'show active' : '' }}" id="{{ $paneId }}" role="tabpanel">
+                        <div class="cfg-grid">
+                            @foreach(($section['lines'] ?? []) as $line)
+                                @php
+                                    $label = $locale === 'ar' ? $line['label_ar'] : $line['label_en'];
+                                    $hint = $locale === 'ar' ? $line['hint_ar'] : $line['hint_en'];
+                                    $selected = $line['saved_account_ids'] !== []
+                                        ? $line['saved_account_ids']
+                                        : ($line['suggested_account_ids'] ?? []);
+                                    $multiple = !empty($line['allow_multiple']);
+                                    $mappable = !empty($line['mappable']);
+                                    $status = $mappable ? ($line['status'] ?? 'missing') : 'locked';
+                                    $badgeClass = match ($status) {
+                                        'mapped' => 'mapped',
+                                        'suggested' => 'suggested',
+                                        'missing' => 'missing',
+                                        default => 'locked',
+                                    };
+                                    $badgeLabel = match ($status) {
+                                        'mapped' => __('accounting::lang.cf_guide_status_mapped'),
+                                        'suggested' => __('accounting::lang.cf_guide_status_suggested'),
+                                        'missing' => __('accounting::lang.cf_guide_status_missing'),
+                                        default => __('accounting::lang.cf_guide_status_locked'),
+                                    };
+                                    $cardState = ! $mappable ? 'is-locked' : ($status === 'missing' ? 'is-missing' : '');
+                                @endphp
+                                <div class="cfg-card {{ $cardState }}">
+                                    <div class="cfg-card-head">
+                                        <h6 class="cfg-card-title">{{ $label }}</h6>
+                                        <span class="cfg-badge {{ $badgeClass }}">{{ $badgeLabel }}</span>
+                                    </div>
+                                    <div class="cfg-card-body">
+                                        <div class="cfg-meta">
+                                            @if(!empty($line['formula_label']))
+                                                <span title="@lang('accounting::lang.cf_guide_formula_label')">{{ $line['formula_label'] }}</span>
+                                            @endif
+                                            @if(!empty($line['gl_prefixes']))
+                                                <span class="cfg-chip">{{ implode(' · ', $line['gl_prefixes']) }}</span>
+                                            @endif
+                                        </div>
+                                        <p class="cfg-note">{{ $hint }}</p>
+
+                                        @if($mappable)
+                                            <div class="cfg-label">@lang('accounting::lang.account')</div>
+                                            <select
+                                                class="form-select form-select-solid form-select-sm cf-guide-account-select"
+                                                name="maps[{{ $line['key'] }}]{{ $multiple ? '[]' : '' }}"
+                                                @if($multiple) multiple @endif
+                                                data-placeholder="@lang('messages.select')"
+                                            >
+                                                @unless($multiple)
+                                                    <option value="">@lang('messages.select')</option>
+                                                @endunless
+                                                @foreach($accounts as $account)
+                                                    @php
+                                                        $optLabel = $locale === 'ar'
+                                                            ? trim(($account->gl_code ?? '').' - '.($account->name_ar ?: $account->name_en))
+                                                            : trim(($account->gl_code ?? '').' - '.($account->name_en ?: $account->name_ar));
+                                                        $isSelected = in_array((int) $account->id, array_map('intval', $selected), true);
+                                                    @endphp
+                                                    <option value="{{ $account->id }}" @selected($isSelected)>{{ $optLabel }}</option>
+                                                @endforeach
+                                            </select>
+                                        @else
+                                            <div class="small text-muted mb-0">
+                                                @if(($line['locked_reason'] ?? '') === 'pl_net_auto')
+                                                    @lang('accounting::lang.cf_guide_locked_pl_net')
+                                                @else
+                                                    @lang('accounting::lang.cf_guide_locked_derived')
+                                                @endif
+                                            </div>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
                         </div>
-                    @endforeach
+                    </div>
+                @endforeach
+
+                <div class="cfg-foot-actions">
+                    <button type="submit" name="guide_action" value="save" class="btn btn-primary" style="border-radius: 6px; min-width: 160px;" @disabled(empty($guide['table_ready']))>
+                        @lang('accounting::lang.cf_guide_save')
+                    </button>
+                    <a href="{{ route('cash-flow') }}" class="btn btn-light" style="border-radius: 6px;">@lang('accounting::lang.cf_guide_back_report')</a>
                 </div>
             </div>
-        @endforeach
-
-        <div class="d-flex flex-wrap gap-2 mb-5">
-            <button type="submit" name="guide_action" value="save" class="btn btn-primary" @disabled(empty($guide['table_ready']))>
-                @lang('accounting::lang.cf_guide_save')
-            </button>
-            <a href="{{ route('cash-flow') }}" class="btn btn-light">@lang('accounting::lang.cf_guide_back_report')</a>
         </div>
     </form>
 </div>
@@ -234,16 +295,32 @@
         if (!window.jQuery || !$.fn.select2) {
             return;
         }
-        $('.cf-guide-account-select').each(function () {
-            const $el = $(this);
-            $el.select2({
-                width: '100%',
-                allowClear: !$el.prop('multiple'),
-                placeholder: @json(__('messages.select')),
-                dir: @json(app()->getLocale() === 'ar' ? 'rtl' : 'ltr'),
-                dropdownParent: $el.closest('.cf-guide-line').length
-                    ? $el.closest('.cf-guide-line')
-                    : $(document.body)
+
+        function initGuideSelect2(scope) {
+            const $root = scope ? $(scope) : $(document);
+            $root.find('.cf-guide-account-select').each(function () {
+                const $el = $(this);
+                if ($el.hasClass('select2-hidden-accessible')) {
+                    return;
+                }
+                $el.select2({
+                    width: '100%',
+                    allowClear: !$el.prop('multiple'),
+                    placeholder: @json(__('messages.select')),
+                    dir: @json(app()->getLocale() === 'ar' ? 'rtl' : 'ltr'),
+                    dropdownParent: $(document.body)
+                });
+            });
+        }
+
+        initGuideSelect2(document);
+
+        document.querySelectorAll('a[data-bs-toggle="tab"][href^="#cfg-sec-"]').forEach(function (tab) {
+            tab.addEventListener('shown.bs.tab', function (e) {
+                const pane = document.querySelector(e.target.getAttribute('href'));
+                if (pane) {
+                    initGuideSelect2(pane);
+                }
             });
         });
     });

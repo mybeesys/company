@@ -127,21 +127,31 @@ final class CashFlowGuideCatalog
      */
     private static function hintAr(string $key, array $line): string
     {
-        $prefixes = implode(' / ', $line['gl_prefixes'] ?? []);
-
         return match ($key) {
-            'net_profit_before_zakat' => 'يُحسب تلقائياً من كل إيرادات ومصروفات الفترة (لا يُوجَّه يدوياً).',
-            'depreciation' => 'اربط مصروف الإهلاك فقط — ليس مجمع الإهلاك. البادئة المتوقعة: '.$prefixes,
-            'amortization' => 'اربط مصروف الإطفاء فقط — ليس مجمع الإطفاء.',
-            'prior_period_adjustments' => 'حساب «تعديلات سنوات سابقة» في الميزان؛ إن لم يوجد يبقى 0.',
-            'wc_tax_payable' => 'ضرائب ورسوم دائنة بدون الزكاة (الزكاة بند مستقل).',
-            'wc_zakat' => 'حساب الزكاة الشرعية / زكاة مستحقة (مثل 21304).',
-            'inv_ppe_purchase', 'inv_ppe_sale' => 'عائلة الممتلكات والآلات والمعدات الإجمالية (121) بدون مجمع الإهلاك.',
-            'inv_intangible_purchase', 'inv_intangible_disposal' => 'الأصول غير الملموسة الإجمالية (123) بدون مجمع الإطفاء.',
-            'cash_opening', 'cash_closing' => 'جذور النقد والصندوق والبنوك (مثل 111 و 112). يمكن اختيار أكثر من جذر.',
-            default => $prefixes !== ''
-                ? 'البادئات المتوقعة في دليل MyBee: '.$prefixes
-                : 'اربط الجذر/الحسابات التي تمثل هذا البند في دليلك.',
+            'net_profit_before_zakat' => 'يُحتسب آلياً من إجمالي إيرادات ومصروفات الفترة المحددة؛ لا يُربَط بحساب منفرد.',
+            'depreciation' => 'مصروف إهلاك الفترة فقط (قيود المصروف). لا تُدرِج مجمع الإهلاك.',
+            'amortization' => 'مصروف إطفاء الفترة فقط. لا تُدرِج مجمع الإطفاء.',
+            'inventory_obsolescence_provision' => 'مصروف مخصص تقادم/هبوط المخزون المكوَّن خلال الفترة — وليس رصيد المخصص في الميزانية.',
+            'doubtful_debts_provision' => 'مصروف الديون المعدومة/الخسائر الائتمانية خلال الفترة — وليس مخصص الميزانية.',
+            'prior_period_adjustments' => 'إن وُجد حساب «تعديلات سنوات سابقة» في الميزان يُعرض مبلغه؛ وإلا يبقى صفراً.',
+            'wc_inventory' => 'جذر المخزون التشغيلي. المعادلة: رصيد أول المدة − رصيد آخر المدة.',
+            'wc_trade_receivables' => 'جذر الذمم التجارية المدينة. المعادلة: أول المدة − آخر المدة.',
+            'wc_prepaid_expenses' => 'المصروفات المدفوعة مقدماً والأرصدة المدينة الأخرى.',
+            'wc_advances_staff' => 'الدفعات المقدمة والسلف على الموظفين.',
+            'wc_tax_receivable' => 'الضرائب والرسوم المدينة (أصل متداول).',
+            'wc_tax_payable' => 'الضرائب والرسوم الدائنة فقط — باستثناء الزكاة الشرعية (بند مستقل).',
+            'wc_zakat' => 'حساب الزكاة المستحقة / الشرعية كبند مطلوبات مستقل.',
+            'wc_accrued_expenses', 'wc_trade_payables', 'wc_short_term_employee', 'wc_customer_advances',
+            'wc_st_loans', 'wc_lease_current', 'wc_st_provisions', 'wc_partner_current',
+            'wc_lt_provisions', 'wc_eosb' => 'مطلوبات التشغيل: رصيد آخر المدة − رصيد أول المدة.',
+            'inv_ppe_purchase' => 'اجمع الجانب المدين لأصول الممتلكات والآلات والمعدات الإجمالية (بدون مجمع الإهلاك) واعرضه بالسالب.',
+            'inv_ppe_sale' => 'اجمع الجانب الدائن لاستبعاد/بيع الأصول الإجمالية واعرضه بالموجب.',
+            'inv_intangible_purchase' => 'الجانب المدين للأصول غير الملموسة الإجمالية (بدون مجمع الإطفاء) بالسالب.',
+            'inv_intangible_disposal' => 'الجانب الدائن لاستبعاد الأصول غير الملموسة بالموجب.',
+            'inv_rou', 'inv_lt_investments', 'inv_lt_deposits', 'inv_cwip' => 'حركة الفترة: دائن − مدين على الأصل الإجمالي (بدون المجمعات).',
+            'cash_opening', 'cash_closing' => 'جذور النقدية وما في حكمها (صندوق وبنوك). يمكن اختيار أكثر من جذر.',
+            'fin_dividends' => 'حساب توزيعات الأرباح / المسحوبات المرتبطة بالتدفق التمويلي الخارج.',
+            default => 'اربط جذر الحساب الذي يمثّل هذا البند في دليلك؛ سيتم توسيع الأبناء تلقائياً عند الاحتساب.',
         };
     }
 
@@ -150,21 +160,31 @@ final class CashFlowGuideCatalog
      */
     private static function hintEn(string $key, array $line): string
     {
-        $prefixes = implode(' / ', $line['gl_prefixes'] ?? []);
-
         return match ($key) {
-            'net_profit_before_zakat' => 'Auto: all period income − expenses (not manually mapped).',
-            'depreciation' => 'Map depreciation expense only — never accumulated depreciation. Expected: '.$prefixes,
-            'amortization' => 'Map amortization expense only — never accumulated amortization.',
-            'prior_period_adjustments' => 'TB account «Prior period adjustments»; otherwise 0.',
-            'wc_tax_payable' => 'Taxes & duties payable excluding zakat (zakat is its own line).',
-            'wc_zakat' => 'Zakat payable account (e.g. 21304).',
-            'inv_ppe_purchase', 'inv_ppe_sale' => 'Gross PPE family (121) excluding accumulated depreciation.',
-            'inv_intangible_purchase', 'inv_intangible_disposal' => 'Gross intangibles (123) excluding accumulated amortization.',
-            'cash_opening', 'cash_closing' => 'Cash & bank roots (e.g. 111 and 112). Multiple roots allowed.',
-            default => $prefixes !== ''
-                ? 'Expected MyBee prefixes: '.$prefixes
-                : 'Map the root account(s) that represent this line in your chart.',
+            'net_profit_before_zakat' => 'Computed automatically from all period income and expenses; not a single mapped account.',
+            'depreciation' => 'Period depreciation expense only. Do not map accumulated depreciation.',
+            'amortization' => 'Period amortization expense only. Do not map accumulated amortization.',
+            'inventory_obsolescence_provision' => 'Period charge for inventory obsolescence/write-down — not the balance-sheet allowance.',
+            'doubtful_debts_provision' => 'Period bad-debt / credit-loss expense — not the BS allowance.',
+            'prior_period_adjustments' => 'If a «Prior period adjustments» TB account exists, use its amount; otherwise 0.',
+            'wc_inventory' => 'Operating inventory root. Formula: opening − closing.',
+            'wc_trade_receivables' => 'Trade receivables root. Formula: opening − closing.',
+            'wc_prepaid_expenses' => 'Prepaid expenses and other receivables.',
+            'wc_advances_staff' => 'Staff advances and loans.',
+            'wc_tax_receivable' => 'Taxes and duties receivable (current asset).',
+            'wc_tax_payable' => 'Taxes & duties payable only — exclude zakat (separate line).',
+            'wc_zakat' => 'Zakat payable as its own liability line.',
+            'wc_accrued_expenses', 'wc_trade_payables', 'wc_short_term_employee', 'wc_customer_advances',
+            'wc_st_loans', 'wc_lease_current', 'wc_st_provisions', 'wc_partner_current',
+            'wc_lt_provisions', 'wc_eosb' => 'Operating liability: closing − opening.',
+            'inv_ppe_purchase' => 'Sum period debits of gross PPE (exclude accum. dep.) and show as negative.',
+            'inv_ppe_sale' => 'Sum period credits from PPE disposal/sale and show as positive.',
+            'inv_intangible_purchase' => 'Period debits of gross intangibles (exclude accum. amort.) as negative.',
+            'inv_intangible_disposal' => 'Period credits from intangible disposal as positive.',
+            'inv_rou', 'inv_lt_investments', 'inv_lt_deposits', 'inv_cwip' => 'Period movement: credit − debit on the gross asset (no accumulators).',
+            'cash_opening', 'cash_closing' => 'Cash & cash-equivalent roots (cash and banks). Multiple roots allowed.',
+            'fin_dividends' => 'Dividends / drawings account driving financing outflow.',
+            default => 'Map the root account that represents this line; descendants expand automatically when amounts are computed.',
         };
     }
 }
