@@ -106,7 +106,7 @@ class EmployeeActions
 
         \Modules\General\Support\SystemNotify::send('created_emp', [
             'employee_name' => trim(($employee->name ?? '').' '.($employee->last_name ?? '')),
-        ], url('/employee/'.$employee->id));
+        ], url('/employee/show/'.$employee->id));
     }
 
     public function update($employee)
@@ -119,7 +119,7 @@ class EmployeeActions
 
         \Modules\General\Support\SystemNotify::send('employee_roles_changed', [
             'employee_name' => trim(($employee->name ?? '').' '.($employee->last_name ?? '')),
-        ], url('/employee/'.$employee->id));
+        ], url('/employee/show/'.$employee->id));
 
         $imageName = $this->request->has('image') ? $this->storeImage($this->request['image'], $employee->image) : null;
 

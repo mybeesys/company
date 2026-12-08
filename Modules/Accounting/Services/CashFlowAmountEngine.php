@@ -233,15 +233,40 @@ final class CashFlowAmountEngine
             CashFlowFormula::PL_NET => $this->periodPlNet($accountIds, $accountsById),
             CashFlowFormula::ADJUSTMENT => $this->periodAdjustment($accountIds, $accountsById),
             CashFlowFormula::PRIOR_PERIOD => $this->periodPriorPeriodAmount($accountIds),
-            CashFlowFormula::WC_ASSET, CashFlowFormula::INVESTING_ASSET => round($open - $close, 2),
+            CashFlowFormula::WC_ASSET => round($open - $close, 2),
             CashFlowFormula::WC_LIABILITY, CashFlowFormula::FINANCING_INFLOW => round($close - $open, 2),
-            CashFlowFormula::INVESTING_CAPEX => round(-(($close - $open) + max(0, $relatedDepreciation)), 2),
-            CashFlowFormula::INVESTING_PROCEEDS => round(max(0, $this->periodCredit($accountIds) - $this->periodDebit($accountIds)), 2),
+            // Accountant investing rules (gross assets only — caller excludes accum. dep):
+            // purchase = −period debit; sale = +period credit; single lines = credit − debit.
+            CashFlowFormula::INVESTING_CAPEX => round(-$this->periodDebit($accountIds), 2),
+            CashFlowFormula::INVESTING_PROCEEDS => round($this->periodCredit($accountIds), 2),
+            CashFlowFormula::INVESTING_ASSET => round(
+                $this->periodCredit($accountIds) - $this->periodDebit($accountIds),
+                2
+            ),
             CashFlowFormula::FINANCING_OUTFLOW => round(-max(0, $this->periodDebit($accountIds) - $this->periodCredit($accountIds)), 2),
             CashFlowFormula::CASH_OPEN => $open,
             CashFlowFormula::CASH_CLOSE => $close,
             default => 0.0,
         };
+    }
+
+    public function isZakatAccount(object $acc): bool
+    {
+        $gl = preg_replace('/[^0-9]/', '', (string) ($acc->gl_code ?? '')) ?? '';
+        if ($gl !== '' && (str_starts_with($gl, '21304') || $gl === '21304')) {
+            return true;
+        }
+        $hay = mb_strtolower(trim(($acc->name_ar ?? '').' '.($acc->name_en ?? '')));
+        $hay = str_replace(['أ', 'إ', 'آ', 'ة', 'ى'], ['ا', 'ا', 'ا', 'ه', 'ي'], $hay);
+
+        return str_contains($hay, 'زكاه') || str_contains($hay, 'zakat');
+    }
+
+    public function isAccumDepOrAmortGl(object $acc): bool
+    {
+        $gl = preg_replace('/[^0-9]/', '', (string) ($acc->gl_code ?? '')) ?? '';
+
+        return $gl !== '' && (str_starts_with($gl, '122') || str_starts_with($gl, '124'));
     }
 
     public function isIncomeAccount(object $acc): bool

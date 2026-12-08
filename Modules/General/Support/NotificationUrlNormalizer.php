@@ -19,15 +19,12 @@ final class NotificationUrlNormalizer
             return $url;
         }
 
-        $replacements = [
-            '/journal-entry' => '/journal-entry-index',
-        ];
+        $path = self::rewritePath($path);
 
-        foreach ($replacements as $from => $to) {
-            if ($path === $from || rtrim($path, '/') === $from) {
-                $path = $to;
-                break;
-            }
+        $query = $parts['query'] ?? '';
+        if (self::isBareFinancialYearsIndex($path) && $query === '') {
+            $path = '/accounting-settings';
+            $query = 'tab=financial-year';
         }
 
         $rebuilt = ($parts['scheme'] ?? null) && ($parts['host'] ?? null)
@@ -35,13 +32,38 @@ final class NotificationUrlNormalizer
             : '';
 
         $rebuilt .= $path;
-        if (! empty($parts['query'])) {
-            $rebuilt .= '?'.$parts['query'];
+        if ($query !== '') {
+            $rebuilt .= '?'.$query;
         }
         if (! empty($parts['fragment'])) {
             $rebuilt .= '#'.$parts['fragment'];
         }
 
         return $rebuilt !== '' ? $rebuilt : $url;
+    }
+
+    private static function rewritePath(string $path): string
+    {
+        $trimmed = rtrim($path, '/') ?: '/';
+
+        if ($trimmed === '/journal-entry') {
+            return '/journal-entry-index';
+        }
+
+        // Legacy employee deep-link pointed at a non-GET path (/employee/{id}).
+        // Real HTML show page is /employee/show/{id}.
+        if (preg_match('#^/employee/(\d+)$#', $trimmed, $m)) {
+            return '/employee/show/'.$m[1];
+        }
+
+        return $path;
+    }
+
+    private static function isBareFinancialYearsIndex(string $path): bool
+    {
+        $trimmed = rtrim($path, '/') ?: '/';
+
+        // API JSON index — never a browser destination.
+        return $trimmed === '/accounting/financial-years';
     }
 }

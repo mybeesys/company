@@ -5,6 +5,7 @@ namespace Modules\General\Services\Notifications;
 use Illuminate\Support\Facades\Log;
 use Modules\General\Models\NotificationSetting;
 use Modules\General\Notifications\SystemAlertNotification;
+use Modules\General\Support\NotificationUrlNormalizer;
 
 final class NotificationDispatcher
 {
@@ -47,7 +48,7 @@ final class NotificationDispatcher
             'title' => $title,
             'body' => $body,
             'icon' => $definition['icon'] ?? 'ki-notification',
-            'url' => $actionUrl,
+            'url' => NotificationUrlNormalizer::normalize($actionUrl),
             'module' => $definition['module'] ?? 'system',
             'severity' => $definition['severity'] ?? 'info',
             'key' => $key,

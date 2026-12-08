@@ -39,7 +39,13 @@ class CashFlowStatementBlueprintTest extends TestCase
         $this->assertSame('wc_liability', $byKey['wc_accrued_expenses']['amount_role']);
         $this->assertSame('wc_liability', $byKey['wc_trade_payables']['amount_role']);
         $this->assertSame('wc_liability', $byKey['wc_tax_payable']['amount_role']);
+        $this->assertSame('wc_liability', $byKey['wc_zakat']['amount_role']);
+        $this->assertSame(['21304'], $byKey['wc_zakat']['gl_prefixes']);
+        $this->assertSame('الزكاة الشرعية', $byKey['wc_zakat']['label_ar']);
+        $this->assertNotContains('21304', $byKey['wc_tax_payable']['gl_prefixes']);
         $this->assertSame('wc_liability', $byKey['wc_short_term_employee']['amount_role']);
+        $this->assertSame(['121'], $byKey['inv_ppe_purchase']['gl_prefixes']);
+        $this->assertSame('شراء ممتلكات وآلات ومعدات', $byKey['inv_ppe_purchase']['label_ar']);
         $this->assertSame('wc_liability', $byKey['wc_customer_advances']['amount_role']);
         $this->assertSame('wc_liability', $byKey['wc_st_loans']['amount_role']);
         $this->assertSame('wc_liability', $byKey['wc_lease_current']['amount_role']);

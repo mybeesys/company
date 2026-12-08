@@ -9,6 +9,8 @@ namespace Modules\Accounting\Support;
  *
  * Assets / WC assets: prior − current (decrease = cash in).
  * Liabilities / equity financing: current − prior (increase = cash in).
+ * Investing purchases: −period debit (gross assets only, no accum. dep).
+ * Investing sales: +period credit (gross assets only).
  * P&L net: revenues − expenses for the selected period.
  * Adjustments: period non-cash charges added back.
  */
@@ -77,6 +79,7 @@ final class CashFlowFormula
             'wc_accrued_expenses',
             'wc_trade_payables',
             'wc_tax_payable',
+            'wc_zakat',
             'wc_short_term_employee',
             'wc_customer_advances',
             'wc_st_loans',
@@ -105,10 +108,11 @@ final class CashFlowFormula
             self::PL_NET => 'إجمالي إيرادات الفترة − إجمالي مصروفات الفترة',
             self::ADJUSTMENT => 'مصروف الفترة (قيود الفترة) — يُضاف',
             self::PRIOR_PERIOD => 'مبلغ حساب «تعديلات سنوات سابقة» في ميزان المراجعة (أو 0)',
-            self::WC_ASSET, self::INVESTING_ASSET => 'رصيد أول المدة − رصيد آخر المدة',
+            self::WC_ASSET => 'رصيد أول المدة − رصيد آخر المدة',
             self::WC_LIABILITY, self::FINANCING_INFLOW => 'رصيد آخر المدة − رصيد أول المدة',
-            self::INVESTING_CAPEX => '−(التغير في الصافي + الاستهلاك)',
-            self::INVESTING_PROCEEDS => 'متحصلات الاستبعاد خلال الفترة',
+            self::INVESTING_CAPEX => '− الجانب المدين (إجمالي الأصول الإجمالية دون مجمع الإهلاك)',
+            self::INVESTING_PROCEEDS => '+ الجانب الدائن (مبيعات/استبعاد الأصول الإجمالية)',
+            self::INVESTING_ASSET => 'دائن الفترة − مدين الفترة (دون مجمع الإهلاك)',
             self::FINANCING_OUTFLOW => '−مدفوعات الفترة',
             self::CASH_OPEN => 'رصيد النقد أول الفترة',
             self::CASH_CLOSE => 'رصيد النقد آخر الفترة',
