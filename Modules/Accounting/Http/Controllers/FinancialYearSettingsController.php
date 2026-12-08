@@ -227,7 +227,7 @@ class FinancialYearSettingsController extends Controller
 
             \Modules\General\Support\SystemNotify::send('fiscal_period_closed', [
                 'period_label' => (string) ($period->name ?? $period->id),
-            ], url('/accounting/financial-years'));
+            ], route('accounting.financial-years.periods.view', ['periodId' => $period->id]));
 
             return response()->json([
                 'message' => __('accounting::financial_year.period_closed_success'),
@@ -292,7 +292,9 @@ class FinancialYearSettingsController extends Controller
             $journalId = $result['journal_id'] ?? null;
             $actionUrl = $journalId
                 ? route('journal-entry-show', ['id' => $journalId])
-                : url('/accounting/financial-years');
+                : ($period
+                    ? route('accounting.financial-years.periods.view', ['periodId' => $period->id])
+                    : route('accounting-settings', ['tab' => 'financial-year', 'year' => $year->id]));
 
             \Modules\General\Support\SystemNotify::send('fiscal_period_closed', [
                 'period_label' => (string) ($period?->name ?? $year->name ?? $year->id),
