@@ -2,6 +2,7 @@
 
 namespace Modules\Product\Http\Controllers;
 
+use App\Helpers\FranchiseProductCatalog;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -101,6 +102,12 @@ class CustomMenuController extends Controller implements HasMiddleware
             'price_tier_id' => 'nullable|numeric',
             'method' => 'nullable|string',
         ]);
+
+        // Create-only catalog gate for franchisees with product_permission=denied.
+        if (! isset($validated['id']) && ($validated['method'] ?? null) !== 'delete') {
+            FranchiseProductCatalog::assertCanCreateCatalogItems();
+        }
+
         $validated['application_type'] = $validated['application_type'] ?? 0;
         if (isset($validated['mode'])) {
             if (! is_array($validated['mode'])) {
@@ -118,7 +125,16 @@ class CustomMenuController extends Controller implements HasMiddleware
         }
 
         if (isset($validated['method']) && ($validated['method'] == 'delete')) {
-            $customMenu = CustomMenu::find($validated['id']);
+            $customMenu = CustomMenu::query()->restrictByFranchise()->find($validated['id']);
+            if (! $customMenu) {
+                return response()->json(['message' => 'NOT_FOUND'], 404);
+            }
+
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id) && (int) ($customMenu->franchise_id ?? 0) !== (int) $user->franchise_id) {
+                return response()->json(['message' => 'FORBIDDEN'], 403);
+            }
+
             DB::table('franchise_custom_menu_permissions')->where('custom_menu_id', $customMenu->id)->delete();
             $customMenu->delete();
 
@@ -126,19 +142,25 @@ class CustomMenuController extends Controller implements HasMiddleware
         }
 
         if (! isset($validated['id'])) {
-            $cMenu = CustomMenu::where('name_ar', $validated['name_ar'])->first();
-            if ($cMenu != null) {
+            $nameArQuery = CustomMenu::where('name_ar', $validated['name_ar']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameArQuery);
+            if ($nameArQuery->first() != null) {
                 return response()->json(['message' => 'NAME_AR_EXIST']);
             }
-            $cMenu = CustomMenu::where('name_en', $validated['name_en'])->first();
-            if ($cMenu != null) {
+            $nameEnQuery = CustomMenu::where('name_en', $validated['name_en']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameEnQuery);
+            if ($nameEnQuery->first() != null) {
                 return response()->json(['message' => 'NAME_EN_EXIST']);
             }
 
             DB::transaction(function () use ($validated, $request) {
+                $user = auth()->user();
+                if ($user && ! empty($user->franchise_id)) {
+                    $validated['franchise_id'] = (int) $user->franchise_id;
+                }
+
                 $customMenu = CustomMenu::create($validated);
 
-                $user = auth()->user();
                 if ($user && $user->franchise_id) {
                     DB::table('franchise_custom_menu_permissions')->insert([
                         'franchise_id' => $user->franchise_id,
@@ -186,21 +208,32 @@ class CustomMenuController extends Controller implements HasMiddleware
                 }
             });
         } else {
-            $modifier = CustomMenu::where([
+            $customMenu = CustomMenu::query()->restrictByFranchise()->find($validated['id']);
+            if (! $customMenu) {
+                return response()->json(['message' => 'NOT_FOUND'], 404);
+            }
+
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id) && (int) ($customMenu->franchise_id ?? 0) !== (int) $user->franchise_id) {
+                return response()->json(['message' => 'FORBIDDEN'], 403);
+            }
+
+            $nameArQuery = CustomMenu::where([
                 ['id', '!=', $validated['id']],
                 ['name_ar', '=', $validated['name_ar']],
-            ])->first();
-            if ($modifier != null) {
+            ]);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameArQuery);
+            if ($nameArQuery->first() != null) {
                 return response()->json(['message' => 'NAME_AR_EXIST']);
             }
-            $modifier = CustomMenu::where([
+            $nameEnQuery = CustomMenu::where([
                 ['id', '!=', $validated['id']],
                 ['name_en', '=', $validated['name_en']],
-            ])->first();
-            if ($modifier != null) {
+            ]);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameEnQuery);
+            if ($nameEnQuery->first() != null) {
                 return response()->json(['message' => 'NAME_EN_EXIST']);
             }
-            $customMenu = CustomMenu::find($validated['id']);
             $customMenu->name_ar = $validated['name_ar'];
             $customMenu->name_en = $validated['name_en'];
             $customMenu->application_type = $validated['application_type'];

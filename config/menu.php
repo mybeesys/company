@@ -32,27 +32,53 @@ return [
         'icon' => 'fas fa-certificate',
         'permission' => \Modules\Franchise\Support\FranchisePermissions::menuShowAny(),
         'subMenu' => [
-            // Temporarily hidden — unified hub at franchise/companies with horizontal tabs
-            // [
-            //     'name' => 'franchise_com',
-            //     'url' => 'franchise/companies',
-            //     'permission' => 'Franchise Companies.all.show',
-            // ],
-            // [
-            //     'name' => 'branches_mgmt',
-            //     'url' => 'franchise/companies?tab=branches',
-            //     'permission' => 'Franchise Companies.all.show',
-            // ],
-            // [
-            //     'name' => 'franchise_product_mgmt',
-            //     'url' => 'franchise/companies?tab=products',
-            //     'permission' => 'Franchise Companies.all.show',
-            // ],
-            // [
-            //     'name' => 'custom_menus_mgmt',
-            //     'url' => 'franchise/companies?tab=menus',
-            //     'permission' => 'Franchise Companies.all.show',
-            // ],
+            [
+                'name' => 'franchise_com',
+                'url' => 'franchise/companies',
+                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Companies', 'show'),
+            ],
+            [
+                'name' => 'branches_mgmt',
+                'url' => 'franchise/branches',
+                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Branches', 'show'),
+            ],
+            [
+                'name' => 'franchise_visits',
+                'url' => 'franchise/visits',
+                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Visits', 'show'),
+            ],
+            [
+                'name' => 'franchise_ops_visits',
+                'url' => 'franchise/ops-visits',
+                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('OpsVisits', 'show'),
+            ],
+            [
+                'name' => 'franchise_product_mgmt',
+                'url' => 'franchise/products-management',
+                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Products', 'show'),
+            ],
+            [
+                'name' => 'custom_menus_mgmt',
+                'url' => 'franchise/custom-menus',
+                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Menus', 'show'),
+            ],
+            [
+                'name' => 'franchise_supply_and_fees',
+                'url' => 'franchise/supply',
+                'permission' => '',
+                'subMenu' => [
+                    [
+                        'name' => 'franchise_supply',
+                        'url' => 'franchise/supply',
+                        'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Supply', 'show'),
+                    ],
+                    [
+                        'name' => 'franchise_fees',
+                        'url' => 'franchise/fees',
+                        'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Fees', 'show'),
+                    ],
+                ],
+            ],
         ],
     ],
 
@@ -363,6 +389,7 @@ return [
         'name' => 'employees_management_module',
         'url' => '',
         'icon' => 'fas fa-id-card',
+        'badge' => 'experimental',
         'permission' => \Modules\Employee\Support\EmployeePermissions::menuShowAny(),
         'subMenu' => [
             [

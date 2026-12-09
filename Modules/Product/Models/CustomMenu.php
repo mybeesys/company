@@ -29,6 +29,7 @@ class CustomMenu extends Model
         'station_id', // establishment_id
         'active',
         'price_tier_id',
+        'franchise_id',
         // add more fields as needed
     ];
 
@@ -36,16 +37,29 @@ class CustomMenu extends Model
     {
         $user = auth()->user();
 
-        if ($user && $user->franchise_id) {
-            return $query->whereExists(function ($q) use ($user) {
-                $q->select(DB::raw(1))
-                    ->from('franchise_custom_menu_permissions')
-                    ->whereColumn('franchise_custom_menu_permissions.custom_menu_id', 'product_custom_menus.id')
-                    ->where('franchise_custom_menu_permissions.franchise_id', $user->franchise_id);
+        // HQ / franchisor: shared menus only.
+        if (! $user || empty($user->franchise_id)) {
+            return $query->whereNull('franchise_id');
+        }
+
+        // absolute: shared HQ + own
+        if (! \App\Helpers\FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
+            return $query->where(function ($q) use ($user) {
+                $q->whereNull('franchise_id')
+                    ->orWhere('franchise_id', $user->franchise_id);
             });
         }
 
-        return $query;
+        // request|denied: granted + own
+        return $query->where(function ($q) use ($user) {
+            $q->where('franchise_id', $user->franchise_id)
+                ->orWhereExists(function ($sub) use ($user) {
+                    $sub->select(DB::raw(1))
+                        ->from('franchise_custom_menu_permissions')
+                        ->whereColumn('franchise_custom_menu_permissions.custom_menu_id', 'product_custom_menus.id')
+                        ->where('franchise_custom_menu_permissions.franchise_id', $user->franchise_id);
+                });
+        });
     }
 
     public function getFillable()

@@ -103,10 +103,6 @@ export default function ExecutiveDashboardView() {
         if (window.history.state?.edDrawer) window.history.back();
     };
 
-    if (bootStatus === 'error' && !bootstrap?.options) {
-        return <div className="ed-card ed-widget-state">{bootstrap?.error}</div>;
-    }
-
     const routes = bootstrap?.routes || {};
     const currency = bootstrap?.currency || '';
     const payload = dashboard.data || {};
@@ -123,6 +119,14 @@ export default function ExecutiveDashboardView() {
             setSalesDimension('by_product');
         }
     }, [dimKey, showBranches, salesDimension, setSalesDimension]);
+
+    if (bootStatus === 'error' && !bootstrap?.options) {
+        return (
+            <div className="ed-page">
+                <div className="ed-card ed-widget-state">{bootstrap?.error}</div>
+            </div>
+        );
+    }
 
     return (
         <div className="ed-page">

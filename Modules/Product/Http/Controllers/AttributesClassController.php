@@ -31,24 +31,11 @@ class AttributesClassController extends Controller implements HasMiddleware
 
     public function getAttributes()
     {
-        $user = auth()->user();
         $TreeBuilder = new TreeBuilder;
 
-        $query = AttributeClass::query();
-
-        if ($user && $user->franchise_id && FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
-            $query->whereHas('children', function ($q) use ($user) {
-                $q->whereExists(function ($subQ) use ($user) {
-                    $subQ->select(DB::raw(1))
-                        ->from('franchise_product_permissions')
-                        ->whereColumn('franchise_product_permissions.permitted_id', 'product_attributes.id')
-                        ->where('franchise_product_permissions.permitted_type', 'attribute')
-                        ->where('franchise_product_permissions.franchise_id', $user->franchise_id);
-                });
-            });
-        }
-
-        $attributes = $query->get();
+        $attributes = AttributeClass::query()
+            ->restrictByFranchise()
+            ->get();
 
         $tree = $TreeBuilder->buildTree($attributes, null, 'attributeClass', null, null, null);
 
@@ -70,36 +57,73 @@ class AttributesClassController extends Controller implements HasMiddleware
         ]);
 
         if (isset($validated['method']) && ($validated['method'] == 'delete')) {
+            $attributeClass = AttributeClass::query()->restrictByFranchise()->find($validated['id']);
+            if (! $attributeClass) {
+                return response()->json(['message' => 'NOT_FOUND'], 404);
+            }
+
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id) && (int) ($attributeClass->franchise_id ?? 0) !== (int) $user->franchise_id) {
+                return response()->json(['message' => 'FORBIDDEN'], 403);
+            }
+
             $attr = Attribute::where([['parent_id', '=', $validated['id']]])->first();
             if ($attr != null) {
                 return response()->json(['message' => 'CHILD_EXIST']);
             }
 
-            $attributeClass = AttributeClass::find($validated['id']);
             $attributeClass->delete();
         } elseif (! isset($validated['id'])) {
-            $validated['order'] = AttributeClass::whereNull('deleted_at')->max('order') + 1;
-            if (AttributeClass::where('order', $validated['order'])->first()) {
+            FranchiseProductCatalog::assertCanCreateCatalogItems();
+
+            $orderBase = AttributeClass::whereNull('deleted_at');
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($orderBase);
+            $validated['order'] = ($orderBase->max('order') ?? 0) + 1;
+
+            $orderQuery = AttributeClass::where('order', $validated['order']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($orderQuery);
+            if ($orderQuery->first()) {
                 return response()->json(['message' => 'ORDER_EXIST']);
             }
 
-            if (AttributeClass::where('name_ar', $validated['name_ar'])->first()) {
+            $nameArQuery = AttributeClass::where('name_ar', $validated['name_ar']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameArQuery);
+            if ($nameArQuery->first()) {
                 return response()->json(['message' => 'NAME_AR_EXIST']);
             }
 
-            if (AttributeClass::where('name_en', $validated['name_en'])->first()) {
+            $nameEnQuery = AttributeClass::where('name_en', $validated['name_en']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameEnQuery);
+            if ($nameEnQuery->first()) {
                 return response()->json(['message' => 'NAME_EN_EXIST']);
+            }
+
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id)) {
+                $validated['franchise_id'] = (int) $user->franchise_id;
             }
 
             AttributeClass::create($validated);
         } else {
-            $attributeClass = AttributeClass::find($validated['id']);
+            $attributeClass = AttributeClass::query()->restrictByFranchise()->find($validated['id']);
+            if (! $attributeClass) {
+                return response()->json(['message' => 'NOT_FOUND'], 404);
+            }
 
-            if (AttributeClass::where('name_ar', $validated['name_ar'])->where('id', '!=', $validated['id'])->first()) {
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id) && (int) ($attributeClass->franchise_id ?? 0) !== (int) $user->franchise_id) {
+                return response()->json(['message' => 'FORBIDDEN'], 403);
+            }
+
+            $nameArQuery = AttributeClass::where('name_ar', $validated['name_ar'])->where('id', '!=', $validated['id']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameArQuery);
+            if ($nameArQuery->first()) {
                 return response()->json(['message' => 'NAME_AR_EXIST']);
             }
 
-            if (AttributeClass::where('name_en', $validated['name_en'])->where('id', '!=', $validated['id'])->first()) {
+            $nameEnQuery = AttributeClass::where('name_en', $validated['name_en'])->where('id', '!=', $validated['id']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameEnQuery);
+            if ($nameEnQuery->first()) {
                 return response()->json(['message' => 'NAME_EN_EXIST']);
             }
 

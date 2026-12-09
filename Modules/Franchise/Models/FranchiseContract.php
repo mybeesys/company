@@ -36,4 +36,9 @@ class FranchiseContract extends Model
 
         return '<span class="badge badge-light-success">'.__('franchise::lang.active_contracts').'</span>';
     }
+
+    public function feeRules()
+    {
+        return $this->hasMany(FranchiseFeeRule::class, 'contract_id');
+    }
 }

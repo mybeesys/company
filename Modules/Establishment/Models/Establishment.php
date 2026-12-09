@@ -29,7 +29,19 @@ class Establishment extends Model
 
     protected static function booted()
     {
+        /**
+         * HQ: hide franchisee branches from normal establishment lists.
+         * Franchisee users: see only their own franchise branches (data isolation).
+         * Franchise hub still uses withoutGlobalScope('excludeFranchise').
+         */
         static::addGlobalScope('excludeFranchise', function (Builder $builder) {
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id)) {
+                $builder->where('franchise_id', (int) $user->franchise_id);
+
+                return;
+            }
+
             $builder->whereNull('franchise_id');
         });
     }

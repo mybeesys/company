@@ -11,6 +11,7 @@ use Modules\Accounting\Models\AccountingAccount;
 use Modules\Accounting\Models\AccountingCostCenter;
 use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Establishment\Models\Establishment;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Country;
 use Modules\General\Models\Tax;
 use Modules\General\Models\Transaction;
@@ -132,6 +133,7 @@ class PurchasesOrderController extends Controller
             if ($request->storehouse == $main_establishment->id) {
                 $establishment_id = $main_establishment->id;
             }
+            FranchiseDataAccess::assertCanAccessEstablishment((int) $establishment_id);
             $transaction = Transaction::create([
                 'type' => 'purchases-order',
                 'invoice_type' => $request->filled('invoice_type') ? $request->invoice_type : null,

@@ -76,6 +76,7 @@ class ModifierController extends Controller implements HasMiddleware
         if (isset($validated['id'])) {
             $this->saveModifier($validated, $request);
         } else {
+            FranchiseProductCatalog::assertCanCreateCatalogItems();
             $this->createModifier($validated, $request);
         }
 
@@ -169,14 +170,24 @@ class ModifierController extends Controller implements HasMiddleware
             ]));
             $user = auth()->user();
 
-            if ($user && $user->franchise_id && FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
-                DB::table('franchise_product_permissions')->insert([
-                    'franchise_id' => $user->franchise_id,
-                    'permitted_type' => 'modifier',
-                    'permitted_id' => $modifier->id,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+            if ($user && ! empty($user->franchise_id)) {
+                $modifier->franchise_id = (int) $user->franchise_id;
+
+                if (FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
+                    DB::table('franchise_product_permissions')->insert([
+                        'franchise_id' => $user->franchise_id,
+                        'permitted_type' => 'modifier',
+                        'permitted_id' => $modifier->id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    $modifier->status = 'pending';
+                    $modifier->active = 0;
+                } else {
+                    $modifier->status = 'approved';
+                }
+
+                $modifier->save();
             }
 
             RecipeModifier::where('modifier_id', $modifier->id)->delete();

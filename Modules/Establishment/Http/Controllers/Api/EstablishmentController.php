@@ -8,6 +8,7 @@ use Illuminate\Support\Str;
 use Modules\Establishment\Models\Establishment;
 use Modules\Establishment\Models\EstPos;
 use Modules\Establishment\Transformers\Collections\EstablishmentCollection;
+use Modules\Franchise\Support\FranchiseDataAccess;
 
 class EstablishmentController extends Controller
 {
@@ -26,6 +27,8 @@ class EstablishmentController extends Controller
         $request->validate([
             'establishment_id' => 'required',
         ]);
+
+        FranchiseDataAccess::assertCanAccessEstablishment((int) $request->establishment_id);
 
         $devices = EstPos::where('establishment_id', $request->establishment_id)
             ->whereNull('token')
@@ -51,6 +54,8 @@ class EstablishmentController extends Controller
             'establishment_id' => 'required|integer',
             'device_id' => 'required|integer',
         ]);
+
+        FranchiseDataAccess::assertCanAccessEstablishment((int) $request->establishment_id);
 
         $device = EstPos::where('establishment_id', $request->establishment_id)
             ->where('id', $request->device_id)

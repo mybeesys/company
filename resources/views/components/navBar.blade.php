@@ -1598,6 +1598,7 @@
             accounting: @json(__('general::notifications.module_accounting')),
             employee: @json(__('general::notifications.module_employee')),
             reservation: @json(__('general::notifications.module_reservation')),
+            franchise: @json(__('general::notifications.module_franchise')),
             system: @json(__('general::notifications.module_system'))
         };
         return map[mod] || map.system;

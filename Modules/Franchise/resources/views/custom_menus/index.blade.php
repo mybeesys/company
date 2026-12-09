@@ -1,9 +1,12 @@
 @extends('layouts.app')
 @section('title', __('menuItemLang.custom_menus_mgmt'))
 
-@section('content')
-    @include('franchise::partials.hub-tabs')
+@section('css')
+@include('franchise::partials.select2-css')
+@endsection
 
+@section('content')
+<div class="franchise-select2-scope">
     <div class="card mb-7 shadow-sm">
         <div class="card-body">
             <div class="d-flex flex-stack flex-wrap">
@@ -80,6 +83,7 @@
             </div>
         </div>
     </div>
+</div>
 @endsection
 
 @section('script')
@@ -100,6 +104,18 @@
                 $('#search_container, #save_btn').removeClass('d-none');
             });
         });
+
+        (function applyCompanyDeepLink() {
+            const franchiseId = new URLSearchParams(window.location.search).get('franchise_id');
+            if (!franchiseId) {
+                return;
+            }
+            const $select = $('#franchise_id');
+            if ($select.find('option[value="' + franchiseId + '"]').length === 0) {
+                return;
+            }
+            $select.val(franchiseId).trigger('change');
+        })();
 
         function renderMenus(data) {
             let html = '';

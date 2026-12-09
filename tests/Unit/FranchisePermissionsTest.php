@@ -37,6 +37,10 @@ class FranchisePermissionsTest extends TestCase
         $this->assertContains(FranchisePermissions::BRANCHES_SHOW, $any);
         $this->assertContains(FranchisePermissions::PRODUCTS_SHOW, $any);
         $this->assertContains(FranchisePermissions::MENUS_SHOW, $any);
+        $this->assertContains(FranchisePermissions::SUPPLY_SHOW, $any);
+        $this->assertContains(FranchisePermissions::FEES_SHOW, $any);
+        $this->assertContains(FranchisePermissions::VISITS_SHOW, $any);
+        $this->assertContains(FranchisePermissions::OPS_VISITS_SHOW, $any);
     }
 
     public function test_catalog_keeps_all_and_adds_tabs_without_renaming_prefix(): void
@@ -51,6 +55,14 @@ class FranchisePermissionsTest extends TestCase
             FranchisePermissions::BRANCHES_CREATE,
             FranchisePermissions::PRODUCTS_UPDATE,
             FranchisePermissions::MENUS_SHOW,
+            FranchisePermissions::SUPPLY_SHOW,
+            FranchisePermissions::SUPPLY_CREATE,
+            FranchisePermissions::FEES_SHOW,
+            FranchisePermissions::FEES_CREATE,
+            FranchisePermissions::VISITS_SHOW,
+            FranchisePermissions::VISITS_CREATE,
+            FranchisePermissions::OPS_VISITS_SHOW,
+            FranchisePermissions::OPS_VISITS_CREATE,
         ] as $name) {
             $this->assertContains($name, $names);
         }

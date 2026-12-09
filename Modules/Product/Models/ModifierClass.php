@@ -2,12 +2,10 @@
 
 namespace Modules\Product\Models;
 
-use App\Helpers\FranchiseProductCatalog;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 // use Modules\Product\Database\Factories\ModifierclassFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\DB;
 
 class ModifierClass extends Model
 {
@@ -26,6 +24,7 @@ class ModifierClass extends Model
         'name_en',
         'order',
         'active',
+        'franchise_id',
     ];
 
     public function getFillable()
@@ -41,21 +40,28 @@ class ModifierClass extends Model
 
     public function children()
     {
+        // Same visibility rules as products: HQ = shared only; franchisee = own + granted/HQ per policy.
+        return $this->hasMany(Product::class, 'class_id', 'id')
+            ->where('type', 'modifier')
+            ->restrictByFranchise('modifier');
+    }
+
+    public function scopeRestrictByFranchise($query)
+    {
         $user = auth()->user();
 
-        return $this->hasMany(\Modules\Product\Models\Modifier::class, 'class_id', 'id')
-            ->when(
-                $user && $user->franchise_id && FranchiseProductCatalog::restrictsToGrantedProductsOnly($user),
-                function ($query) use ($user) {
-                    $query->whereExists(function ($q) use ($user) {
-                        $q->select(DB::raw(1))
-                            ->from('franchise_product_permissions')
-                            ->whereColumn('franchise_product_permissions.permitted_id', 'product_products.id')
-                            ->where('franchise_product_permissions.permitted_type', 'modifier')
-                            ->where('franchise_product_permissions.franchise_id', $user->franchise_id);
-                    });
-                }
-            );
+        if (! $user || empty($user->franchise_id)) {
+            return $query->whereNull('franchise_id');
+        }
+
+        // Franchisee: own classes + shared HQ classes that still have visible modifiers.
+        return $query->where(function ($outer) use ($user) {
+            $outer->where('franchise_id', $user->franchise_id)
+                ->orWhere(function ($hq) {
+                    $hq->whereNull('franchise_id')
+                        ->whereHas('children');
+                });
+        });
     }
 
     public function products()

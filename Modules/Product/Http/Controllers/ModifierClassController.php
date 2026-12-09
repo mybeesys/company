@@ -33,24 +33,11 @@ class ModifierClassController extends Controller implements HasMiddleware
 
     public function getModifiers()
     {
-        $user = auth()->user();
         $TreeBuilder = new TreeBuilder;
 
-        $query = ModifierClass::query();
-
-        if ($user && $user->franchise_id && FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
-            $query->whereHas('children', function ($q) use ($user) {
-                $q->whereExists(function ($subQ) use ($user) {
-                    $subQ->select(DB::raw(1))
-                        ->from('franchise_product_permissions')
-                        ->whereColumn('franchise_product_permissions.permitted_id', 'product_products.id')
-                        ->where('franchise_product_permissions.permitted_type', 'modifier')
-                        ->where('franchise_product_permissions.franchise_id', $user->franchise_id);
-                });
-            });
-        }
-
-        $modifiers = $query->get();
+        $modifiers = ModifierClass::query()
+            ->restrictByFranchise()
+            ->get();
 
         $modifiers->load('children');
 
@@ -61,7 +48,7 @@ class ModifierClassController extends Controller implements HasMiddleware
 
     public function getMiniModifierClasslist()
     {
-        $result = ModifierClass::all();
+        $result = ModifierClass::query()->restrictByFranchise()->get();
 
         return response()->json($result);
     }
@@ -69,7 +56,7 @@ class ModifierClassController extends Controller implements HasMiddleware
     public function getModifierClasses()
     {
         $Tree = [];
-        $modifierClasses = ModifierClass::all();
+        $modifierClasses = ModifierClass::query()->restrictByFranchise()->get();
         $treeId = '0';
         foreach ($modifierClasses as $item) {
             $treeObject = new TreeObject;
@@ -103,41 +90,56 @@ class ModifierClassController extends Controller implements HasMiddleware
         ]);
 
         if (isset($validated['method']) && $validated['method'] == 'delete') {
-            $childExists = Product::where('type', 'modifier')::where('class_id', $validated['id'])->exists();
+            $modifierClass = ModifierClass::query()->restrictByFranchise()->find($validated['id']);
+            if (! $modifierClass) {
+                return response()->json(['message' => 'ModifierClass not found.'], 404);
+            }
+
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id) && (int) ($modifierClass->franchise_id ?? 0) !== (int) $user->franchise_id) {
+                return response()->json(['message' => 'FORBIDDEN'], 403);
+            }
+
+            $childExists = Product::where('type', 'modifier')->where('class_id', $validated['id'])->exists();
             if ($childExists) {
                 return response()->json(['message' => 'CHILD_EXIST'], 400);
             }
 
-            $modifierClass = ModifierClass::find($validated['id']);
-            if ($modifierClass) {
-                $modifierClass->delete();
+            $modifierClass->delete();
 
-                return response()->json(['message' => 'Deleted successfully.']);
-            }
+            return response()->json(['message' => 'Deleted successfully.']);
+        }
 
-            return response()->json(['message' => 'ModifierClass not found.'], 404);
+        if (! isset($validated['id'])) {
+            FranchiseProductCatalog::assertCanCreateCatalogItems();
         }
 
         if (! isset($validated['order'])) {
-            $maxOrder = ModifierClass::where('active', true)
-                ->max('order');
+            $maxOrderQuery = ModifierClass::where('active', true);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($maxOrderQuery);
+            $maxOrder = $maxOrderQuery->max('order');
             $validated['order'] = $maxOrder !== null ? $maxOrder + 1 : 1;
         } else {
-            $existingModifierClass = ModifierClass::where('order', $validated['order'])
-                ->where('id', '!=', $validated['id'] ?? null)
-                ->first();
+            $orderQuery = ModifierClass::where('order', $validated['order'])
+                ->where('id', '!=', $validated['id'] ?? null);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($orderQuery);
+            $existingModifierClass = $orderQuery->first();
 
             if ($existingModifierClass) {
                 return response()->json(['message' => 'ORDER_EXIST'], 400);
             }
         }
 
-        $existingModifierClass = ModifierClass::where('name_ar', $validated['name_ar'])
-            ->orWhere('name_en', $validated['name_en'])
+        $nameQuery = ModifierClass::query()
+            ->where(function ($q) use ($validated) {
+                $q->where('name_ar', $validated['name_ar'])
+                    ->orWhere('name_en', $validated['name_en']);
+            })
             ->when(isset($validated['id']), function ($query) use ($validated) {
                 return $query->where('id', '!=', $validated['id']);
-            })
-            ->first();
+            });
+        FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameQuery);
+        $existingModifierClass = $nameQuery->first();
 
         if ($existingModifierClass) {
             if ($existingModifierClass->name_ar == $validated['name_ar']) {
@@ -149,14 +151,23 @@ class ModifierClassController extends Controller implements HasMiddleware
         }
 
         if (! isset($validated['id'])) {
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id)) {
+                $validated['franchise_id'] = (int) $user->franchise_id;
+            }
             ModifierClass::create($validated);
         } else {
-            $modifierClass = ModifierClass::find($validated['id']);
-            if ($modifierClass) {
-                $modifierClass->update($validated);
-            } else {
+            $modifierClass = ModifierClass::query()->restrictByFranchise()->find($validated['id']);
+            if (! $modifierClass) {
                 return response()->json(['message' => 'ModifierClass not found.'], 404);
             }
+
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id) && (int) ($modifierClass->franchise_id ?? 0) !== (int) $user->franchise_id) {
+                return response()->json(['message' => 'FORBIDDEN'], 403);
+            }
+
+            $modifierClass->update($validated);
         }
 
         return response()->json(['message' => 'Done']);

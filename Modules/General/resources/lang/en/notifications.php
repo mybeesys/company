@@ -24,6 +24,7 @@ return [
     'module_accounting' => 'Accounting',
     'module_employee' => 'Employees',
     'module_reservation' => 'Restaurant',
+    'module_franchise' => 'Franchise',
     'module_system' => 'System',
     'system_alerts_nav' => 'System alerts',
     'system_alerts_title' => 'System alerts (bell + email)',

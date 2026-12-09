@@ -8,6 +8,7 @@ use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Modules\Establishment\Models\Establishment;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Transaction;
 use Modules\General\Models\TransactionSellLine;
 use Modules\General\Utils\TransactionUtils;
@@ -52,6 +53,7 @@ class PurchasesReturnApiController extends Controller
             if ($request->establishment_id == $main_establishment->id) {
                 $establishment_id = $main_establishment->id;
             }
+            FranchiseDataAccess::assertCanAccessEstablishment((int) $establishment_id);
             $transaction = Transaction::create([
                 'type' => 'purchases-return',
                 'invoice_type' => $request->payment_status,

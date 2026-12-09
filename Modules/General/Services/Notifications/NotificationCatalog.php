@@ -5,6 +5,7 @@ namespace Modules\General\Services\Notifications;
 use Modules\Accounting\Support\AccountingPermissions;
 use Modules\Employee\Support\DashboardHubPermissions;
 use Modules\Employee\Support\EmployeePermissions;
+use Modules\Franchise\Support\FranchisePermissions;
 use Modules\Inventory\Support\InventoryPermissions;
 use Modules\Purchases\Support\PurchasesPermissions;
 use Modules\Sales\Support\SalesPermissions;
@@ -240,6 +241,45 @@ final class NotificationCatalog
                 'notify_actor' => true,
                 'title' => ['ar' => 'إعداد ناقص', 'en' => 'Configuration gap'],
                 'body' => ['ar' => '{message}', 'en' => '{message}'],
+            ],
+            'franchise_product_pending' => [
+                'module' => 'franchise',
+                'severity' => 'warning',
+                'ems_permissions' => [FranchisePermissions::PRODUCTS_SHOW, FranchisePermissions::PRODUCTS_UPDATE],
+                'setting_type' => null,
+                'icon' => 'ki-verify',
+                'notify_actor' => false,
+                'title' => ['ar' => 'طلب قبول منتج فرنشايز', 'en' => 'Franchise product approval request'],
+                'body' => [
+                    'ar' => 'المنتج {product_name} من الممنوح {franchise_name} بانتظار القبول.',
+                    'en' => 'Product {product_name} from franchisee {franchise_name} awaits approval.',
+                ],
+            ],
+            'franchise_supply_submitted' => [
+                'module' => 'franchise',
+                'severity' => 'warning',
+                'ems_permissions' => [FranchisePermissions::SUPPLY_SHOW, FranchisePermissions::SUPPLY_UPDATE],
+                'setting_type' => null,
+                'icon' => 'ki-delivery',
+                'notify_actor' => false,
+                'title' => ['ar' => 'طلب توريد فرنشايز جديد', 'en' => 'New franchise supply order'],
+                'body' => [
+                    'ar' => 'طلب التوريد {reference_no} من الممنوح {franchise_name} بانتظار المراجعة.',
+                    'en' => 'Supply order {reference_no} from franchisee {franchise_name} awaits review.',
+                ],
+            ],
+            'franchise_supply_status_changed' => [
+                'module' => 'franchise',
+                'severity' => 'info',
+                'ems_permissions' => [FranchisePermissions::SUPPLY_SHOW, FranchisePermissions::SUPPLY_UPDATE],
+                'setting_type' => null,
+                'icon' => 'ki-delivery-2',
+                'notify_actor' => false,
+                'title' => ['ar' => 'تحديث حالة طلب توريد', 'en' => 'Supply order status updated'],
+                'body' => [
+                    'ar' => 'الطلب {reference_no} ({franchise_name}): {from_status} ← {to_status}.',
+                    'en' => 'Order {reference_no} ({franchise_name}): {from_status} → {to_status}.',
+                ],
             ],
         ];
     }

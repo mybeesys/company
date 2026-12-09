@@ -13,6 +13,7 @@ use Modules\Accounting\Models\AccountingCostCenter;
 use Modules\Accounting\Models\AccountsRoting;
 use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Establishment\Models\Establishment;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Actions;
 use Modules\General\Models\Country;
 use Modules\General\Models\Setting;
@@ -427,10 +428,14 @@ class PurchasesReturnController extends Controller
         $mainEstablishment = Establishment::notMain()->active()->first();
 
         if ($mainEstablishment && (int) $request->storehouse === (int) $mainEstablishment->id) {
-            return (int) $mainEstablishment->id;
+            $establishmentId = (int) $mainEstablishment->id;
+        } else {
+            $establishmentId = $establishmentId ? (int) $establishmentId : null;
         }
 
-        return $establishmentId ? (int) $establishmentId : null;
+        FranchiseDataAccess::assertCanAccessEstablishment($establishmentId);
+
+        return $establishmentId;
     }
 
     private function resolvePurchaseUnitId(int $productId, $rawUnit): ?int

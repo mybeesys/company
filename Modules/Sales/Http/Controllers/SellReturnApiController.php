@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\DB;
 use Modules\Employee\Models\Employee;
 use Modules\Establishment\Models\Establishment;
 use Modules\Establishment\Models\EstPos;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\PaymentMethod;
 use Modules\General\Models\Transaction;
 use Modules\General\Models\TransactionePurchasesLine;
@@ -57,6 +58,7 @@ class SellReturnApiController extends Controller
             if ($request->establishment_id == $main_establishment->id) {
                 $establishment_id = $main_establishment->id;
             }
+            FranchiseDataAccess::assertCanAccessEstablishment((int) $establishment_id);
             $created_by = Employee::find($request->user_id);
             if (! $created_by) {
                 return response()->json(['message' => 'Employee not found'], 404);

@@ -1,9 +1,11 @@
 @extends('layouts.app')
 @section('title', __('franchise::lang.manage_franchise_products'))
 
-@section('content')
-    @include('franchise::partials.hub-tabs')
+@section('css')
+@include('franchise::partials.select2-css')
+@endsection
 
+@section('content')
     @php
         $productsData = [];
         foreach ($categories as $cat) {
@@ -27,6 +29,7 @@
         }
     @endphp
 
+<div class="franchise-select2-scope">
     <div class="card card-flush mb-5">
         <div class="card-body">
             <div class="d-flex flex-stack flex-wrap">
@@ -331,6 +334,7 @@
             </div>
         </div>
     </div>
+</div>
 @endsection
 
 @section('script')
@@ -348,6 +352,34 @@
                 loadPermissions(id);
                 loadApprovalRequests(id);
             });
+
+            // Deep-link from navbar notification: ?franchise_id=X&tab=approvals
+            (function applyNotificationDeepLink() {
+                const params = new URLSearchParams(window.location.search);
+                const franchiseId = params.get('franchise_id');
+                const tab = params.get('tab');
+                if (!franchiseId) {
+                    return;
+                }
+
+                const $select = $('#franchise_select');
+                if ($select.find(`option[value="${franchiseId}"]`).length === 0) {
+                    return;
+                }
+
+                $select.val(franchiseId).trigger('change');
+
+                if (tab === 'approvals') {
+                    const tabTrigger = document.querySelector('a[data-bs-toggle="tab"][href="#tab_approvals"]');
+                    if (tabTrigger) {
+                        if (window.bootstrap && bootstrap.Tab) {
+                            bootstrap.Tab.getOrCreateInstance(tabTrigger).show();
+                        } else {
+                            $(tabTrigger).tab('show');
+                        }
+                    }
+                }
+            })();
 
             function loadPermissions(id) {
                 $('.perm-check, .form-check-input').prop('checked', false);

@@ -15,6 +15,7 @@ use Modules\Inventory\Models\TransactionUtil;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\RecipeProduct;
 use Modules\Product\Models\UnitTransfer;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\Inventory\Support\AuthorizesInventoryPages;
 use Modules\Inventory\Support\InventoryAccess;
 
@@ -130,6 +131,8 @@ class PrepController extends Controller implements HasMiddleware
         ]);
         $from = $validated['from'];
         $to = $validated['to'];
+        FranchiseDataAccess::assertCanAccessEstablishment((int) $from);
+        FranchiseDataAccess::assertCanAccessEstablishment((int) $to);
         $productId = $validated['productId'];
         $productionQty = $validated['productionQty'];
         $ingredients = $validated['ingredients'];

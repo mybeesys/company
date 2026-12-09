@@ -3,6 +3,7 @@
 namespace Modules\Franchise\database\seeders;
 
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Schema;
 use Modules\Employee\Models\Employee;
 use Modules\Employee\Models\Permission;
 use Modules\Franchise\Support\FranchisePermissions;
@@ -10,27 +11,38 @@ use Spatie\Permission\PermissionRegistrar;
 
 /**
  * Upserts Franchise EMS permissions without truncating other permissions.
+ * Matches by name + guard_name (tenant schema); writes type only when the column exists.
  */
 class FranchisePermissionsSeeder extends Seeder
 {
     public function run(): void
     {
+        $table = config('permission.table_names.permissions', 'permissions');
+        $hasType = Schema::hasColumn($table, 'type');
         $created = [];
 
         foreach (FranchisePermissions::definitions() as $row) {
-            $permission = Permission::updateOrCreate(
-                [
-                    'name' => $row['name'],
-                    'type' => $row['type'] ?? 'ems',
-                ],
-                [
-                    'name_ar' => $row['name_ar'] ?? '',
-                    'description' => $row['description'] ?? '',
-                    'description_ar' => $row['description_ar'] ?? '',
-                    'type' => $row['type'] ?? 'ems',
-                    'guard_name' => 'web',
-                ]
-            );
+            $name = (string) ($row['name'] ?? '');
+            if ($name === '') {
+                continue;
+            }
+
+            $attributes = [
+                'name' => $name,
+                'guard_name' => 'web',
+            ];
+
+            $values = [
+                'name_ar' => $row['name_ar'] ?? '',
+                'description' => $row['description'] ?? '',
+                'description_ar' => $row['description_ar'] ?? '',
+            ];
+
+            if ($hasType) {
+                $values['type'] = $row['type'] ?? 'ems';
+            }
+
+            $permission = Permission::updateOrCreate($attributes, $values);
             $created[] = $permission;
         }
 
@@ -38,7 +50,7 @@ class FranchisePermissionsSeeder extends Seeder
 
         $admin = Employee::query()->where('email', 'admin@admin.com')->first()
             ?? Employee::query()->where('user_name', 'admin')->first();
-        if ($admin) {
+        if ($admin && $created !== []) {
             $admin->givePermissionTo(collect($created));
         }
 

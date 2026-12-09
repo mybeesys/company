@@ -17,6 +17,7 @@ use Modules\Product\Models\Modifier;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\TreeBuilder;
 use Modules\Product\Models\UnitTransferConvertor;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\Inventory\Support\InventoryAccess;
 
 class InventoryOperationController extends Controller
@@ -24,7 +25,9 @@ class InventoryOperationController extends Controller
     public function getinventoryOperations($type)
     {
         $TreeBuilder = new TreeBuilder;
-        $inventoryOperations = InventoryOperation::with('establishment')->where('op_type', '=', $type)->get();
+        $opsQuery = InventoryOperation::with('establishment')->where('op_type', '=', $type);
+        FranchiseDataAccess::constrainEstablishmentColumn($opsQuery, 'establishment_id');
+        $inventoryOperations = $opsQuery->get();
         foreach ($inventoryOperations as $inventoryOperation) {
             if ($inventoryOperation->hasDetail()) {
                 $inventoryOperation->detail->addToFillable();
@@ -208,6 +211,7 @@ class InventoryOperationController extends Controller
             $inventoryOperation = new InventoryOperation;
             $inventoryOperation->op_type = $validated['op_type'];
             $validated['establishment_id'] = $request['establishment']['id'];
+            FranchiseDataAccess::assertCanAccessEstablishment((int) $validated['establishment_id']);
             $detail = $inventoryOperation->makeDetail();
             $detailValidated = null;
             if (isset($detail)) {
@@ -291,6 +295,7 @@ class InventoryOperationController extends Controller
         } else {
             $inventoryOperation = InventoryOperation::find($validated['id']);
             $validated['establishment_id'] = $request['establishment']['id'];
+            FranchiseDataAccess::assertCanAccessEstablishment((int) $validated['establishment_id']);
             $inventoryOperation->op_date = $validated['op_date'];
             $inventoryOperation->notes = $validated['notes'];
             $inventoryOperation->total = 0;

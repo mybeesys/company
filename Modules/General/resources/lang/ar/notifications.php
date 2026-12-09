@@ -24,6 +24,7 @@ return [
     'module_accounting' => 'المحاسبة',
     'module_employee' => 'الموظفون',
     'module_reservation' => 'المطعم',
+    'module_franchise' => 'الفرنشايز',
     'module_system' => 'النظام',
     'system_alerts_nav' => 'تنبيهات النظام',
     'system_alerts_title' => 'تنبيهات النظام (جرس + إيميل)',

@@ -17,6 +17,11 @@ final class TransactionPurpose
     /** Cashier / POS inventory write-off (إتلاف) — not a sales invoice. */
     public const WASTE = 'waste';
 
+    /**
+     * Franchise supply intercompany sell/purchase drafts — never POS royalty/marketing basis.
+     */
+    public const FRANCHISE_SUPPLY = 'franchise_supply';
+
     /** @deprecated alias accepted from mobile */
     public const STAFF_MEALS = 'staff_meals';
 
@@ -26,6 +31,17 @@ final class TransactionPurpose
     public static function internalAliases(): array
     {
         return [self::INTERNAL_CONSUMPTION, self::STAFF_MEALS];
+    }
+
+    public static function isFranchiseSupply(object|string|null $transactionOrPurpose): bool
+    {
+        if (is_string($transactionOrPurpose) || $transactionOrPurpose === null) {
+            return strtolower(trim((string) $transactionOrPurpose)) === self::FRANCHISE_SUPPLY;
+        }
+
+        $purpose = $transactionOrPurpose->purpose ?? null;
+
+        return strtolower(trim((string) $purpose)) === self::FRANCHISE_SUPPLY;
     }
 
     public static function normalize(?string $purpose): string
@@ -41,6 +57,10 @@ final class TransactionPurpose
 
         if (in_array($value, ['waste', 'spoilage', 'inventory_waste'], true)) {
             return self::WASTE;
+        }
+
+        if ($value === self::FRANCHISE_SUPPLY) {
+            return self::FRANCHISE_SUPPLY;
         }
 
         return self::STANDARD;

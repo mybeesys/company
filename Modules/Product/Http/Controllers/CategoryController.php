@@ -2,6 +2,7 @@
 
 namespace Modules\Product\Http\Controllers;
 
+use App\Helpers\FranchiseProductCatalog;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -32,6 +33,7 @@ class CategoryController extends Controller implements HasMiddleware
     public function getminicategorylist()
     {
         $categories = Category::query()
+            ->restrictByFranchise()
             ->orderBy('order')
             ->get()
             ->map(static function (Category $category) {
@@ -44,6 +46,7 @@ class CategoryController extends Controller implements HasMiddleware
                     'parent_id' => $category->parent_id,
                     'active' => (int) ($attrs['active'] ?? 0),
                     'order' => (int) ($attrs['order'] ?? 0),
+                    'franchise_id' => $attrs['franchise_id'] ?? null,
                     'created_at' => $category->created_at,
                     'updated_at' => $category->updated_at,
                     'deleted_at' => $category->deleted_at,
@@ -57,13 +60,25 @@ class CategoryController extends Controller implements HasMiddleware
 
     public function getminisubcategorylist($id)
     {
-        $category = Category::find($id);
+        $category = Category::query()->restrictByFranchise()->find($id);
 
         if ($category === null) {
             return response()->json([], 200, [], JSON_UNESCAPED_UNICODE);
         }
 
-        $rows = $category->subcategories->map(static function (Subcategory $sub) {
+        $user = auth()->user();
+        $subs = $category->subcategories()
+            ->when($user && ! empty($user->franchise_id), function ($q) use ($user) {
+                $q->where(function ($inner) use ($user) {
+                    $inner->whereNull('franchise_id')
+                        ->orWhere('franchise_id', $user->franchise_id);
+                });
+            }, function ($q) {
+                $q->whereNull('franchise_id');
+            })
+            ->get();
+
+        $rows = $subs->map(static function (Subcategory $sub) {
             $attrs = $sub->getAttributes();
 
             return [
@@ -74,6 +89,7 @@ class CategoryController extends Controller implements HasMiddleware
                 'parent_id' => $sub->parent_id,
                 'active' => (int) ($attrs['active'] ?? 0),
                 'order' => (int) ($attrs['order'] ?? 0),
+                'franchise_id' => $attrs['franchise_id'] ?? null,
                 'created_at' => $sub->created_at,
                 'updated_at' => $sub->updated_at,
                 'deleted_at' => $sub->deleted_at,
@@ -117,13 +133,27 @@ class CategoryController extends Controller implements HasMiddleware
             'method' => 'nullable|string',
         ]);
 
+        // Create-only catalog gate (HQ / absolute / request unaffected; denied → 403).
+        if (! isset($validated['id']) && ($validated['method'] ?? null) !== 'delete') {
+            FranchiseProductCatalog::assertCanCreateCatalogItems();
+        }
+
         if (isset($validated['method']) && ($validated['method'] == 'delete')) {
+            $category = Category::query()->restrictByFranchise()->find($validated['id']);
+            if ($category === null) {
+                return response()->json(['message' => 'NOT_FOUND'], 404);
+            }
+
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id) && (int) ($category->franchise_id ?? 0) !== (int) $user->franchise_id) {
+                return response()->json(['message' => 'FORBIDDEN'], 403);
+            }
+
             $subCategory = Subcategory::where([['category_id', '=', $validated['id']]])->first();
             if ($subCategory != null) {
                 return response()->json(['message' => 'CHILD_EXIST']);
             }
 
-            $category = Category::find($validated['id']);
             $category->delete();
 
             return response()->json(['message' => 'Done']);
@@ -131,37 +161,66 @@ class CategoryController extends Controller implements HasMiddleware
 
         if (! isset($validated['id'])) {
             if (isset($validated['order'])) {
-                $category = Category::where('order', $validated['order'])->first();
+                $orderQuery = Category::where('order', $validated['order']);
+                FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($orderQuery);
+                $category = $orderQuery->first();
                 if ($category != null) {
                     return response()->json(['message' => 'ORDER_EXIST']);
                 }
             }
-            $category = Category::where('name_ar', $validated['name_ar'])->first();
+            $nameArQuery = Category::where('name_ar', $validated['name_ar']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameArQuery);
+            $category = $nameArQuery->first();
             if ($category != null) {
                 return response()->json(['message' => 'NAME_AR_EXIST']);
             }
-            $category = Category::where('name_en', $validated['name_en'])->first();
+            $nameEnQuery = Category::where('name_en', $validated['name_en']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameEnQuery);
+            $category = $nameEnQuery->first();
             if ($category != null) {
                 return response()->json(['message' => 'NAME_EN_EXIST']);
             }
+
+            // Tag ownership so franchisee categories stay private to that franchisee.
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id)) {
+                $validated['franchise_id'] = (int) $user->franchise_id;
+            }
+
             $category = Category::create($validated);
         } else {
             if (isset($validated['order'])) {
-                $categories = Category::where('order', $validated['order'])->where('id', '!=', $validated['id'])->first();
+                $orderQuery = Category::where('order', $validated['order'])->where('id', '!=', $validated['id']);
+                FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($orderQuery);
+                $categories = $orderQuery->first();
                 if ($categories != null) {
                     return response()->json(['message' => 'ORDER_EXIST']);
                 }
             }
-            $categories = Category::where('name_ar', $validated['name_ar'])->where('id', '!=', $validated['id'])->first();
+            $nameArQuery = Category::where('name_ar', $validated['name_ar'])->where('id', '!=', $validated['id']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameArQuery);
+            $categories = $nameArQuery->first();
             if ($categories != null) {
                 return response()->json(['message' => 'NAME_AR_EXIST']);
             }
-            $categories = Category::where('name_en', $validated['name_en'])->where('id', '!=', $validated['id'])->first();
+            $nameEnQuery = Category::where('name_en', $validated['name_en'])->where('id', '!=', $validated['id']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameEnQuery);
+            $categories = $nameEnQuery->first();
             if ($categories != null) {
                 return response()->json(['message' => 'NAME_EN_EXIST']);
             }
 
-            $category = Category::find($validated['id']);
+            $category = Category::query()->restrictByFranchise()->find($validated['id']);
+            if ($category === null) {
+                return response()->json(['message' => 'NOT_FOUND'], 404);
+            }
+
+            // Franchisee may only edit own categories, never shared HQ rows.
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id) && (int) ($category->franchise_id ?? 0) !== (int) $user->franchise_id) {
+                return response()->json(['message' => 'FORBIDDEN'], 403);
+            }
+
             $category->name_ar = $validated['name_ar'];
             $category->name_en = $validated['name_en'];
             $category->order = $validated['order'];
