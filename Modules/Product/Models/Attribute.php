@@ -27,23 +27,37 @@ class Attribute extends Model
         'order',
         'active',
         'parent_id',
+        'franchise_id',
     ];
 
     public function scopeRestrictByFranchise($query)
     {
         $user = auth()->user();
 
-        if ($user && $user->franchise_id && FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
-            return $query->whereExists(function ($q) use ($user) {
-                $q->select(DB::raw(1))
-                    ->from('franchise_product_permissions')
-                    ->whereColumn('franchise_product_permissions.permitted_id', 'product_attributes.id')
-                    ->where('franchise_product_permissions.permitted_type', 'attribute')
-                    ->where('franchise_product_permissions.franchise_id', $user->franchise_id);
+        // HQ / franchisor: shared catalog only.
+        if (! $user || empty($user->franchise_id)) {
+            return $query->whereNull('franchise_id');
+        }
+
+        // absolute: HQ shared + own franchise rows
+        if (! FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
+            return $query->where(function ($q) use ($user) {
+                $q->whereNull('franchise_id')
+                    ->orWhere('franchise_id', $user->franchise_id);
             });
         }
 
-        return $query;
+        // request|denied: granted + own
+        return $query->where(function ($q) use ($user) {
+            $q->where('franchise_id', $user->franchise_id)
+                ->orWhereExists(function ($sub) use ($user) {
+                    $sub->select(DB::raw(1))
+                        ->from('franchise_product_permissions')
+                        ->whereColumn('franchise_product_permissions.permitted_id', 'product_attributes.id')
+                        ->where('franchise_product_permissions.permitted_type', 'attribute')
+                        ->where('franchise_product_permissions.franchise_id', $user->franchise_id);
+                });
+        });
     }
 
     public function getFillable()

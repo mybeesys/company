@@ -2,6 +2,7 @@
 
 namespace Modules\Product\Http\Controllers;
 
+use App\Helpers\FranchiseProductCatalog;
 use App\Http\Controllers\Controller;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -49,18 +50,20 @@ class SubCategoryController extends Controller implements HasMiddleware
         }
         $parentId = $validated['parent_id'];
         if (! isset($parentId)) {
-            $subcategory = SubCategory::where($whereCond)
+            $query = SubCategory::where($whereCond)
                 ->when($parentId, function (Builder $query, string $parentId) {
                     $query->WhereNull('parent_id');
-                })->first();
+                });
         } else {
-            $subcategory = SubCategory::where($whereCond)
+            $query = SubCategory::where($whereCond)
                 ->when($parentId, function (Builder $query, string $parentId) {
                     $query->Where('parent_id', '=', $parentId);
-                })->first();
+                });
         }
 
-        return $subcategory;
+        FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($query);
+
+        return $query->first();
     }
 
     /**
@@ -80,6 +83,11 @@ class SubCategoryController extends Controller implements HasMiddleware
             'method' => 'nullable|string',
         ]);
         $validated['parent_id'] = null;
+
+        if (! isset($validated['id']) && ($validated['method'] ?? null) !== 'delete') {
+            FranchiseProductCatalog::assertCanCreateCatalogItems();
+        }
+
         if (isset($validated['method']) && ($validated['method'] == 'delete')) {
 
             $product = Product::where([['subcategory_id', '=', $validated['id']]])->first();
@@ -106,6 +114,11 @@ class SubCategoryController extends Controller implements HasMiddleware
             $subcategory = $this->findSubCategory($validated, 'name_en');
             if ($subcategory != null) {
                 return response()->json(['message' => 'NAME_EN_EXIST']);
+            }
+
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id)) {
+                $validated['franchise_id'] = (int) $user->franchise_id;
             }
 
             $subcategory = SubCategory::create($validated);

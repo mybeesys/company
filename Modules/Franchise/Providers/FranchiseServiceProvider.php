@@ -47,6 +47,7 @@ class FranchiseServiceProvider extends ServiceProvider
     {
         $this->commands([
             \Modules\Franchise\Console\SyncFranchisePermissionsCommand::class,
+            \Modules\Franchise\Console\BackfillFranchiseIdentityCommand::class,
         ]);
     }
 

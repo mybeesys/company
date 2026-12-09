@@ -67,6 +67,7 @@
                 :name="$menuItem['name']"
                 :icon="$menuItem['icon'] ?? null"
                 :upgradeUrl="$upgradeUrl"
+                :badge="$menuItem['badge'] ?? null"
             />
             @continue
         @endif

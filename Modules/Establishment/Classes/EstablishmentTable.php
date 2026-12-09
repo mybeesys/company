@@ -115,7 +115,14 @@ class EstablishmentTable
                 return $row->ref;
             })
             ->editColumn('establishment', function ($row) {
-                return app()->getLocale() === 'ar' ? $row->establishment->name : $row->establishment->name_en;
+                $est = $row->establishment;
+                if (! $est) {
+                    return '—';
+                }
+
+                return app()->getLocale() === 'ar'
+                    ? ($est->name ?? $est->name_en ?? '—')
+                    : ($est->name_en ?? $est->name ?? '—');
             })
             ->addColumn('actions', function ($row) {
                 if (! EstablishmentAccess::can(EstablishmentPermissions::ESTABLISHMENT_UPDATE)) {

@@ -3,8 +3,6 @@
 
 @section('content')
     <div class="container-fluid py-3">
-        @include('franchise::partials.hub-tabs')
-
         @include('franchise::companies.partials.list')
     </div>
 @endsection

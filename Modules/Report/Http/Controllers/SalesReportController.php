@@ -14,6 +14,7 @@ use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Employee\Models\Employee;
 use Modules\Establishment\Models\Establishment;
 use Modules\Establishment\Models\EstPos;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Http\Controllers\TransactionController;
 use Modules\General\Models\CashRegister;
 use Modules\General\Models\PaymentMethod;
@@ -38,6 +39,18 @@ use Yajra\DataTables\Facades\DataTables;
 
 class SalesReportController extends Controller
 {
+    /**
+     * Apply franchise-safe branch filters on raw transaction joins.
+     * HQ: optional filter. Franchisee: always constrained to own establishments.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder  $query
+     */
+    private function applyFranchiseSafeBranchFilter($query, Request $request, string $column = 't.establishment_id'): void
+    {
+        $requested = collect($request->input('branch_id', []))->filter()->values()->all();
+        FranchiseDataAccess::applyReportEstablishmentFilter($query, $requested, $column);
+    }
+
     /**
      * Display a listing of the resource.
      */
@@ -406,12 +419,7 @@ class SalesReportController extends Controller
 
     private function applyProductSellReportFilters($query, Request $request): void
     {
-        if ($request->has('branch_id')) {
-            $branchIds = collect($request->input('branch_id'))->filter()->values()->toArray();
-            if (! empty($branchIds)) {
-                $query->whereIn('t.establishment_id', $branchIds);
-            }
-        }
+        $this->applyFranchiseSafeBranchFilter($query, $request);
 
         if ($request->has('customer_id')) {
             $customerIds = collect($request->input('customer_id'))->filter()->values()->toArray();
@@ -703,12 +711,7 @@ class SalesReportController extends Controller
         $q->where('t.type', 'sell')
             ->where('t.status', 'approved');
 
-        if ($request->has('branch_id')) {
-            $branchIds = collect($request->input('branch_id'))->filter()->values()->toArray();
-            if (! empty($branchIds)) {
-                $q->whereIn('t.establishment_id', $branchIds);
-            }
-        }
+        $this->applyFranchiseSafeBranchFilter($q, $request);
 
         if ($request->has('customer_id')) {
             $customerIds = collect($request->input('customer_id'))->filter()->values()->toArray();
@@ -1140,12 +1143,7 @@ class SalesReportController extends Controller
 
     private function applyProductPurchaseReportFilters($query, Request $request): void
     {
-        if ($request->has('branch_id')) {
-            $branchIds = collect($request->input('branch_id'))->filter()->values()->toArray();
-            if (! empty($branchIds)) {
-                $query->whereIn('t.establishment_id', $branchIds);
-            }
-        }
+        $this->applyFranchiseSafeBranchFilter($query, $request);
 
         if ($request->has('supplier_id')) {
             $supplierIds = collect($request->input('supplier_id'))->filter()->values()->toArray();
@@ -1718,12 +1716,7 @@ class SalesReportController extends Controller
                 'transaction_payments.id as DT_RowId'
             );
 
-        if ($request->has('branch_id')) {
-            $branchIds = collect($request->input('branch_id'))->filter()->values()->toArray();
-            if (! empty($branchIds)) {
-                $query->whereIn('t.establishment_id', $branchIds);
-            }
-        }
+        $this->applyFranchiseSafeBranchFilter($query, $request);
         if ($request->has('device_id')) {
             $deviceIds = collect($request->input('device_id'))->filter()->values()->toArray();
             if (! empty($deviceIds)) {
@@ -1967,12 +1960,7 @@ class SalesReportController extends Controller
                 'transaction_payments.id as DT_RowId'
             );
 
-        if ($request->has('branch_id')) {
-            $branchIds = collect($request->input('branch_id'))->filter()->values()->toArray();
-            if (! empty($branchIds)) {
-                $query->whereIn('t.establishment_id', $branchIds);
-            }
-        }
+        $this->applyFranchiseSafeBranchFilter($query, $request);
         if ($request->has('device_id')) {
             $deviceIds = collect($request->input('device_id'))->filter()->values()->toArray();
             if (! empty($deviceIds)) {
@@ -2238,12 +2226,7 @@ class SalesReportController extends Controller
         if ($request->ajax()) {
             $query = $this->buildProductInventorySummaryQuery();
 
-            if ($request->has('branch_id')) {
-                $branchIds = collect($request->input('branch_id'))->filter()->values()->toArray();
-                if (! empty($branchIds)) {
-                    $query->whereIn('t.establishment_id', $branchIds);
-                }
-            }
+            $this->applyFranchiseSafeBranchFilter($query, $request);
             if ($request->has('product_id')) {
                 $products = collect($request->input('product_id'))->filter()->values()->toArray();
                 if (! empty($products)) {
@@ -4105,12 +4088,10 @@ class SalesReportController extends Controller
         }
 
         if ($fixedEstablishmentId > 0) {
+            FranchiseDataAccess::assertCanAccessEstablishment((int) $fixedEstablishmentId);
             $query->where('t.establishment_id', $fixedEstablishmentId);
-        } elseif ($request->has('branch_id')) {
-            $branchIds = collect($request->input('branch_id'))->filter()->values()->toArray();
-            if (! empty($branchIds)) {
-                $query->whereIn('t.establishment_id', $branchIds);
-            }
+        } else {
+            $this->applyFranchiseSafeBranchFilter($query, $request);
         }
 
         $rows = $query

@@ -1,4 +1,4 @@
-@props(['name', 'icon' => null, 'subMenuCount' => null])
+@props(['name', 'icon' => null, 'subMenuCount' => null, 'badge' => null])
 @php
     $menuLabelKey = 'menuItemLang.' . $name;
     $menuLabelFallbackKey = 'lang.' . $name;

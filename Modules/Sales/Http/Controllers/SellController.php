@@ -23,6 +23,7 @@ use Modules\ClientsAndSuppliers\utils\ContactUtils;
 use Modules\Establishment\Models\Establishment;
 use Modules\Establishment\Services\EstablishmentInternalConsumptionTypeResolver;
 use Modules\Establishment\Services\EstablishmentServiceFeeResolver;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Actions;
 use Modules\General\Models\Country;
 use Modules\General\Models\Setting;
@@ -1202,6 +1203,7 @@ class SellController extends Controller
         if ($main_establishment && (int) $request->storehouse === (int) $main_establishment->id) {
             $establishment_id = (int) $main_establishment->id;
         }
+        FranchiseDataAccess::assertCanAccessEstablishment($establishment_id);
         $termsNotesData = null;
         if (isset($request->toggle_terms_notes)) {
             $termsNotesData = json_encode([

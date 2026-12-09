@@ -8,11 +8,11 @@
             <i class="fas fa-info-circle mt-1"></i>
             <div>
                 <div class="fw-bold">
-                    {{ app()->getLocale() === 'ar' ? 'سياسة الجرد الحالية: جرد المخزون' : 'Current Inventory Policy: Inventory Count' }}
+                    {{ app()->getLocale() === 'ar' ? 'سياسة الجرد الحالية: جرد دوري' : 'Current Inventory Policy: Inventory Count' }}
                 </div>
                 <div>
                     {{ app()->getLocale() === 'ar'
-                        ? 'المعروض هنا يعتمد على آخر جرد مخزون مُرحّل لكل مستودع. آخر تاريخ جرد: '
+                        ? 'المعروض هنا يعتمد على آخر جرد دوري مُرحّل لكل مستودع. آخر تاريخ جرد: '
                         : 'Displayed quantities are based on the latest posted inventory count per warehouse. Last count date: ' }}
                     <span class="fw-semibold">{{ $lastPeriodicSnapshot ?: (app()->getLocale() === 'ar' ? 'غير متوفر' : 'N/A') }}</span>
                 </div>

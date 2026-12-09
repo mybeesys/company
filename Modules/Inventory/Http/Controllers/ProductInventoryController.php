@@ -17,6 +17,7 @@ use Modules\Product\Models\Product;
 use Modules\Product\Models\TreeBuilder;
 use Modules\Product\Models\UnitTransfer;
 use Modules\Product\Models\UnitTransferConvertor;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\Inventory\Support\InventoryAccess;
 use Modules\Inventory\Support\InventoryPermissions;
 
@@ -212,6 +213,10 @@ class ProductInventoryController extends Controller
 
     public function listTransactions(Request $request)
     {
+        $estProbe = (int) $request->query('est', 0);
+        if ($estProbe > 0) {
+            FranchiseDataAccess::assertCanAccessEstablishment($estProbe);
+        }
         $typ = $request->query('typ');  // Get 'query' parameter
         $id = $request->query('id', '');
         $est_id = $request->query('est', '');

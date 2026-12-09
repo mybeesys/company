@@ -3,6 +3,7 @@
     'icon' => null,
     'upgradeUrl',
     'hint' => null,
+    'badge' => null,
 ])
 @php
     $menuLabelKey = 'menuItemLang.'.$name;

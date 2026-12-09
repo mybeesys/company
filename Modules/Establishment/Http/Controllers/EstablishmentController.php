@@ -13,6 +13,9 @@ use Modules\Establishment\Http\Requests\StoreEstablishmentRequest;
 use Modules\Establishment\Models\Establishment;
 use Modules\Establishment\Models\EstPos;
 use Modules\Establishment\Services\EstablishmentActions;
+use Modules\Franchise\Models\FranchiseCompanies;
+use Modules\Franchise\Services\FranchiseDefaultBranchProvisioner;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Setting;
 
 class EstablishmentController extends Controller
@@ -22,6 +25,15 @@ class EstablishmentController extends Controller
      */
     public function index(Request $request)
     {
+        // Franchisee with an active contract but no branch yet → self-heal default central branch.
+        if (FranchiseDataAccess::isFranchisee()) {
+            $franchiseId = (int) auth()->user()->franchise_id;
+            $company = FranchiseCompanies::with('activeContract')->find($franchiseId);
+            if ($company?->activeContract) {
+                app(FranchiseDefaultBranchProvisioner::class)->ensure($company);
+            }
+        }
+
         $establishments = Establishment::select('id', 'name', 'name_en', 'address', 'is_main', 'parent_id', 'city', 'region', 'contact_details', 'is_active', 'deleted_at');
         if ($request->ajax()) {
 
@@ -31,7 +43,13 @@ class EstablishmentController extends Controller
                     : ($request->deleted_records == 'with_deleted_records' ? $establishments->withTrashed() : null);
             }
             if ($request->has('type') && $request->type === 'devices') {
-                $devices = Estpos::with('establishment')->get();
+                $devicesQuery = EstPos::query()->with(['establishment' => function ($q) {
+                    $q->withoutGlobalScope('excludeFranchise');
+                }]);
+                if (FranchiseDataAccess::isFranchisee()) {
+                    FranchiseDataAccess::constrainEstablishmentColumn($devicesQuery, 'establishment_id');
+                }
+                $devices = $devicesQuery->get();
 
                 return EstablishmentTable::getDeviceTable($devices);
             }

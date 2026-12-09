@@ -13,6 +13,7 @@ use Modules\Accounting\Models\AccountingCostCenter;
 use Modules\Accounting\Models\AccountsRoting;
 use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Establishment\Models\Establishment;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Actions;
 use Modules\General\Models\Country;
 use Modules\General\Models\Setting;
@@ -199,6 +200,7 @@ class SellReturnController extends Controller
         if (! $establishment_id && $main_establishment) {
             $establishment_id = $main_establishment->id;
         }
+        FranchiseDataAccess::assertCanAccessEstablishment((int) $establishment_id);
 
         $invoiceType = $request->invoice_type ?: $sell->invoice_type ?: 'due';
         if (! in_array((string) $invoiceType, ['cash', 'due', 'credit'], true)) {
@@ -581,10 +583,14 @@ class SellReturnController extends Controller
         $mainEstablishment = Establishment::notMain()->active()->first();
 
         if ($mainEstablishment && (int) $request->storehouse === (int) $mainEstablishment->id) {
-            return (int) $mainEstablishment->id;
+            $establishmentId = (int) $mainEstablishment->id;
+        } else {
+            $establishmentId = $establishmentId ? (int) $establishmentId : null;
         }
 
-        return $establishmentId ? (int) $establishmentId : null;
+        FranchiseDataAccess::assertCanAccessEstablishment($establishmentId);
+
+        return $establishmentId;
     }
 
     private function createSellReturnLine(int $transactionId, object $product): void

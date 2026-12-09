@@ -133,6 +133,7 @@ class IngredientController extends Controller implements HasMiddleware
             }
             $this->saveProduct($validated, $request);
         } else {
+            FranchiseProductCatalog::assertCanCreateCatalogItems();
             $validated['for_sell'] = ! empty($validated['for_sell']) ? 1 : 0;
             $validated['active'] = ! empty($validated['active']) ? 1 : 0;
             $res = $this->validateProduct(null, $validated);
@@ -157,6 +158,9 @@ class IngredientController extends Controller implements HasMiddleware
         if ($id != null) {
             $query->where('id', '!=', $id);
         }
+
+        // HQ: whole-table uniqueness unchanged. Franchisee: own + available catalog only.
+        FranchiseProductCatalog::constrainProductUniquenessQuery($query, auth()->user(), self::PRODUCT_TYPE);
 
         $query->where(function ($subQuery) use ($uniqueFields, $product) {
             foreach ($uniqueFields as $field) {
@@ -253,14 +257,24 @@ class IngredientController extends Controller implements HasMiddleware
             $product = Product::create($validated);
             $user = auth()->user();
 
-            if ($user && $user->franchise_id && FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
-                DB::table('franchise_product_permissions')->insert([
-                    'franchise_id' => $user->franchise_id,
-                    'permitted_type' => self::PRODUCT_TYPE,
-                    'permitted_id' => $product->id,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
+            if ($user && ! empty($user->franchise_id)) {
+                $product->franchise_id = (int) $user->franchise_id;
+
+                if (FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
+                    DB::table('franchise_product_permissions')->insert([
+                        'franchise_id' => $user->franchise_id,
+                        'permitted_type' => self::PRODUCT_TYPE,
+                        'permitted_id' => $product->id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                    $product->status = 'pending';
+                    $product->active = 0;
+                } else {
+                    $product->status = 'approved';
+                }
+
+                $product->save();
             }
             if (isset($request['transfer'])) {
                 $ids = [];

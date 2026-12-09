@@ -31,6 +31,7 @@ use Modules\Product\Models\RecipeProduct;
 use Modules\Product\Models\UnitTransfer;
 use Modules\Product\Models\UnitTransferConvertor;
 use Illuminate\Routing\Controllers\HasMiddleware;
+use Modules\Franchise\Services\FranchiseProductApprovalNotifier;
 use Modules\Product\Support\AuthorizesProductPages;
 use Modules\Product\Support\ProductAccess;
 use Modules\Product\Support\ProductPermissions;
@@ -259,6 +260,11 @@ class ProductController extends Controller implements HasMiddleware
         } else {
             $query = Product::whereRaw('1 = 1');
         }
+
+        // HQ: whole-table uniqueness unchanged. Franchisee: own + available catalog only.
+        $type = isset($product['type']) ? (string) $product['type'] : 'product';
+        FranchiseProductCatalog::constrainProductUniquenessQuery($query, auth()->user(), $type);
+
         $query = $query->where(function ($subQuery) use ($uniqueFields, $product) {
             for ($i = 0; $i < count($uniqueFields); $i++) {
                 $subQuery = $subQuery->orWhere($uniqueFields[$i], '=', $product[$uniqueFields[$i]]);
@@ -312,6 +318,7 @@ class ProductController extends Controller implements HasMiddleware
             }
             $this->saveProduct($validated, $request);
         } else {
+            FranchiseProductCatalog::assertCanCreateCatalogItems();
             $res = $this->validateProduct(null, $validated);
             if (count($res) > 0) {
                 return $res;
@@ -722,7 +729,9 @@ class ProductController extends Controller implements HasMiddleware
 
     protected function createProduct($validated, $request)
     {
-        DB::transaction(function () use ($validated, $request) {
+        $pendingProductId = null;
+
+        DB::transaction(function () use ($validated, $request, &$pendingProductId) {
             $user = auth()->user();
             $permissionType = $user->franchise?->product_permission ?? 'absolute';
             $product = Product::create($validated);
@@ -741,6 +750,7 @@ class ProductController extends Controller implements HasMiddleware
                 $product->franchise_id = $user->franchise_id;
                 $product->status = 'pending';
                 $product->active = 0;
+                $pendingProductId = (int) $product->id;
             } elseif ($user && $user->franchise_id) {
                 $product->franchise_id = $user->franchise_id;
                 $product->status = 'approved';
@@ -835,7 +845,19 @@ class ProductController extends Controller implements HasMiddleware
             if (isset($request['price_tiers'])) {
                 $this->savePriceTiers($request['price_tiers'], $product->id);
             }
+
+            // Persist franchise pending flags before commit (may still be dirty).
+            if ($pendingProductId) {
+                $product->save();
+            }
         });
+
+        if ($pendingProductId) {
+            $pending = Product::query()->find($pendingProductId);
+            if ($pending) {
+                FranchiseProductApprovalNotifier::notifyPendingProduct($pending);
+            }
+        }
     }
 
     private function saveModifiers($modifiers, $productId)

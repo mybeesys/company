@@ -26,6 +26,7 @@ class Subcategory extends Model
         'parent_id',
         'active',
         'order',
+        'franchise_id',
     ];
 
     public function getFillable()
@@ -51,9 +52,25 @@ class Subcategory extends Model
 
     public $childKey = 'subcategory_id';
 
+    public function scopeRestrictByFranchise($query)
+    {
+        $user = auth()->user();
+
+        if (! $user || empty($user->franchise_id)) {
+            return $query->whereNull('franchise_id');
+        }
+
+        // Franchisee: own rows + shared HQ rows.
+        return $query->where(function ($q) use ($user) {
+            $q->whereNull('franchise_id')
+                ->orWhere('franchise_id', $user->franchise_id);
+        });
+    }
+
     public function children()
     {
-        return $this->hasMany(SubCategory::class, 'parent_id');
+        return $this->hasMany(SubCategory::class, 'parent_id')
+            ->restrictByFranchise();
     }
 
     public function children1()

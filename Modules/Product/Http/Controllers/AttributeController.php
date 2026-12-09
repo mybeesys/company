@@ -67,22 +67,35 @@ class AttributeController extends Controller implements HasMiddleware
         }
 
         if (! isset($validated['id'])) {
-            $validated['order'] = Attribute::where('parent_id', $validated['parent_id'])->max('order') + 1;
+            FranchiseProductCatalog::assertCanCreateCatalogItems();
+            $orderBase = Attribute::where('parent_id', $validated['parent_id']);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($orderBase);
+            $validated['order'] = ($orderBase->max('order') ?? 0) + 1;
 
-            if (Attribute::where([['parent_id', '=', $validated['parent_id']], ['order', '=', $validated['order']]])->first()) {
+            $orderQuery = Attribute::where([['parent_id', '=', $validated['parent_id']], ['order', '=', $validated['order']]]);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($orderQuery);
+            if ($orderQuery->first()) {
                 return response()->json(['message' => 'ORDER_EXIST']);
             }
 
-            if (Attribute::where([['parent_id', '=', $validated['parent_id']], ['name_ar', '=', $validated['name_ar']]])->first()) {
+            $nameArQuery = Attribute::where([['parent_id', '=', $validated['parent_id']], ['name_ar', '=', $validated['name_ar']]]);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameArQuery);
+            if ($nameArQuery->first()) {
                 return response()->json(['message' => 'NAME_AR_EXIST']);
             }
 
-            if (Attribute::where([['parent_id', '=', $validated['parent_id']], ['name_en', '=', $validated['name_en']]])->first()) {
+            $nameEnQuery = Attribute::where([['parent_id', '=', $validated['parent_id']], ['name_en', '=', $validated['name_en']]]);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameEnQuery);
+            if ($nameEnQuery->first()) {
                 return response()->json(['message' => 'NAME_EN_EXIST']);
             }
 
-            $attribute = Attribute::create($validated);
             $user = auth()->user();
+            if ($user && ! empty($user->franchise_id)) {
+                $validated['franchise_id'] = (int) $user->franchise_id;
+            }
+
+            $attribute = Attribute::create($validated);
 
             if ($user && $user->franchise_id && FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
                 DB::table('franchise_product_permissions')->insert([
@@ -99,11 +112,20 @@ class AttributeController extends Controller implements HasMiddleware
                 return response()->json(['message' => 'NOT_FOUND'], 404);
             }
 
-            if (Attribute::where([['id', '!=', $validated['id']], ['parent_id', '=', $validated['parent_id']], ['name_ar', '=', $validated['name_ar']]])->first()) {
+            $user = auth()->user();
+            if ($user && ! empty($user->franchise_id) && (int) ($attribute->franchise_id ?? 0) !== (int) $user->franchise_id) {
+                return response()->json(['message' => 'FORBIDDEN'], 403);
+            }
+
+            $nameArQuery = Attribute::where([['id', '!=', $validated['id']], ['parent_id', '=', $validated['parent_id']], ['name_ar', '=', $validated['name_ar']]]);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameArQuery);
+            if ($nameArQuery->first()) {
                 return response()->json(['message' => 'NAME_AR_EXIST']);
             }
 
-            if (Attribute::where([['id', '!=', $validated['id']], ['parent_id', '=', $validated['parent_id']], ['name_en', '=', $validated['name_en']]])->first()) {
+            $nameEnQuery = Attribute::where([['id', '!=', $validated['id']], ['parent_id', '=', $validated['parent_id']], ['name_en', '=', $validated['name_en']]]);
+            FranchiseProductCatalog::constrainOwnedCatalogUniquenessQuery($nameEnQuery);
+            if ($nameEnQuery->first()) {
                 return response()->json(['message' => 'NAME_EN_EXIST']);
             }
 
@@ -113,18 +135,6 @@ class AttributeController extends Controller implements HasMiddleware
             $attribute->price = $validated['price'] ?? $attribute->price;
             $attribute->active = $validated['active'];
             $attribute->save();
-
-            $user = auth()->user();
-
-            if ($user && $user->franchise_id && FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
-                DB::table('franchise_product_permissions')->insert([
-                    'franchise_id' => $user->franchise_id,
-                    'permitted_type' => 'attribute',
-                    'permitted_id' => $attribute->id,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ]);
-            }
         }
 
         return response()->json(['message' => 'Done']);

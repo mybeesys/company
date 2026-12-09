@@ -25,6 +25,7 @@ class AttributeClass extends Model
         'name_en',
         'order',
         'active',
+        'franchise_id',
     ];
 
     public function getFillable()
@@ -42,5 +43,22 @@ class AttributeClass extends Model
     {
         return $this->hasMany(Attribute::class, 'parent_id', 'id')
             ->restrictByFranchise();
+    }
+
+    public function scopeRestrictByFranchise($query)
+    {
+        $user = auth()->user();
+
+        if (! $user || empty($user->franchise_id)) {
+            return $query->whereNull('franchise_id');
+        }
+
+        return $query->where(function ($outer) use ($user) {
+            $outer->where('franchise_id', $user->franchise_id)
+                ->orWhere(function ($hq) {
+                    $hq->whereNull('franchise_id')
+                        ->whereHas('children');
+                });
+        });
     }
 }

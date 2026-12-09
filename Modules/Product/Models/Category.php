@@ -25,6 +25,7 @@ class Category extends Model
         'parent_id',
         'active',
         'order',
+        'franchise_id',
     ];
 
     public function getFillable()
@@ -44,25 +45,47 @@ class Category extends Model
     {
         $user = auth()->user();
 
-        if ($user && $user->franchise_id) {
-            $allowedProductIds = DB::table('franchise_product_permissions')
+        // HQ / franchisor: shared catalog only (never franchisee-owned rows).
+        if (! $user || empty($user->franchise_id)) {
+            return $query->whereNull('franchise_id');
+        }
+
+        $absolute = ! \App\Helpers\FranchiseProductCatalog::restrictsToGrantedProductsOnly($user);
+        $allowedProductIds = $absolute
+            ? collect()
+            : DB::table('franchise_product_permissions')
                 ->where('franchise_id', $user->franchise_id)
                 ->where('permitted_type', 'product')
                 ->pluck('permitted_id');
 
-            return $query->whereHas('products', function ($q) use ($allowedProductIds) {
-                $q->whereIn('id', $allowedProductIds)
-                    ->where('active', 1)
-                    ->where('for_sell', 1);
-            });
-        }
-
-        return $query;
+        // Own franchisee categories always visible (even with zero products yet).
+        // Plus shared HQ categories that have sellable products the franchisee may use.
+        return $query->where(function ($outer) use ($user, $absolute, $allowedProductIds) {
+            $outer->where('franchise_id', $user->franchise_id)
+                ->orWhere(function ($hq) use ($user, $absolute, $allowedProductIds) {
+                    $hq->whereNull('franchise_id')
+                        ->whereHas('products', function ($q) use ($user, $absolute, $allowedProductIds) {
+                            $q->where('active', 1)
+                                ->where('for_sell', 1)
+                                ->where(function ($inner) use ($user, $absolute, $allowedProductIds) {
+                                    if ($absolute) {
+                                        $inner->whereNull('franchise_id')
+                                            ->orWhere('franchise_id', $user->franchise_id);
+                                    } else {
+                                        $inner->whereIn('id', $allowedProductIds)
+                                            ->orWhere('franchise_id', $user->franchise_id);
+                                    }
+                                });
+                        });
+                });
+        });
     }
 
     public function children()
     {
-        return $this->hasMany(Subcategory::class, 'category_id', 'id')->whereNull('parent_id');
+        return $this->hasMany(Subcategory::class, 'category_id', 'id')
+            ->whereNull('parent_id')
+            ->restrictByFranchise();
     }
 
     public function childrenWithProducts()
@@ -81,7 +104,10 @@ class Category extends Model
                         ->where('permitted_type', 'product')
                         ->pluck('permitted_id');
 
-                    $query->whereIn('id', $allowedProductIds);
+                    $query->where(function ($inner) use ($allowedProductIds, $user) {
+                        $inner->whereIn('id', $allowedProductIds)
+                            ->orWhere('franchise_id', $user->franchise_id);
+                    });
                 }
             });
     }
@@ -93,7 +119,9 @@ class Category extends Model
 
     public function subcategories()
     {
-        return $this->hasMany(Subcategory::class, 'category_id', 'id')->whereNull('parent_id');
+        return $this->hasMany(Subcategory::class, 'category_id', 'id')
+            ->whereNull('parent_id')
+            ->restrictByFranchise();
     }
 
     public function parent()

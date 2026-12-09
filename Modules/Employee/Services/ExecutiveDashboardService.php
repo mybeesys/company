@@ -14,6 +14,7 @@ use Modules\Employee\Support\DashboardAccess;
 use Modules\Employee\Support\DashboardHubPermissions;
 use Modules\Expense\Services\ExpenseReportService;
 use Modules\Establishment\Models\Establishment;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\Inventory\Services\InventoryStockHealthService;
 use Modules\Inventory\Support\InventoryPermissions;
 use Modules\Product\Services\ProductCatalogHealthService;
@@ -66,6 +67,11 @@ class ExecutiveDashboardService
         $prevEnd = $start->copy()->subDay()->endOfDay();
 
         $branchIds = self::parseIdList($request->input('branch_ids', $request->input('branch_id')));
+        // Franchisee: always pin to allowed establishments (raw DB::table bypasses Eloquent scopes).
+        $scopedBranchIds = FranchiseDataAccess::reportEstablishmentIds($branchIds);
+        if ($scopedBranchIds !== null) {
+            $branchIds = $scopedBranchIds;
+        }
         $activityIds = self::parseIdList($request->input('activity_ids', $request->input('activity_id')));
 
         return [
@@ -76,6 +82,7 @@ class ExecutiveDashboardService
             'period_days' => $periodDays,
             'branch_ids' => $branchIds,
             'branch_id' => $branchIds[0] ?? null,
+            'franchise_scoped' => $scopedBranchIds !== null,
             'activity_ids' => $activityIds,
             'activity_id' => $activityIds[0] ?? null,
             'channel' => 'all',
@@ -162,14 +169,21 @@ class ExecutiveDashboardService
         $locale = $filters['locale'];
         $isAr = $locale === 'ar';
 
-        $branches = Establishment::query()
-            ->get(['id', 'name'])
-            ->map(fn ($row) => [
-                'id' => (int) $row->id,
-                'name' => (string) $row->name,
-            ])
-            ->values()
-            ->all();
+        $branches = [];
+        try {
+            $branchQuery = Establishment::query();
+            FranchiseDataAccess::constrainEstablishmentColumn($branchQuery, 'id');
+            $branches = $branchQuery
+                ->get(['id', 'name'])
+                ->map(fn ($row) => [
+                    'id' => (int) $row->id,
+                    'name' => (string) $row->name,
+                ])
+                ->values()
+                ->all();
+        } catch (\Throwable) {
+            $branches = [];
+        }
 
         $activities = [];
         try {
@@ -187,10 +201,17 @@ class ExecutiveDashboardService
 
         $permissions = $this->permissions();
 
+        $currency = '';
+        try {
+            $currency = (string) CurrencyHelper::get_format_currency();
+        } catch (\Throwable) {
+            $currency = '';
+        }
+
         return [
             'locale' => $locale,
             'dir' => $isAr ? 'rtl' : 'ltr',
-            'currency' => CurrencyHelper::get_format_currency(),
+            'currency' => $currency,
             'filters' => [
                 'start_date' => $filters['start']->toDateString(),
                 'end_date' => $filters['end']->toDateString(),
@@ -520,6 +541,14 @@ class ExecutiveDashboardService
         $isAr = $filters['locale'] === 'ar';
         $other = $isAr ? 'أخرى' : 'Others';
         $palette = ['#FF6470', '#e9b71f', '#4E91FF', '#9A73FF', '#33C8D7', '#31D17C'];
+
+        if ($this->franchiseUnscopedFinancials($filters)) {
+            return [
+                'total' => 0.0,
+                'formatted_total' => $this->formatMoney(0.0),
+                'slices' => [],
+            ];
+        }
 
         $rows = collect();
         try {
@@ -1015,6 +1044,11 @@ class ExecutiveDashboardService
             return ['visible' => false];
         }
 
+        // Ledger overview is tenant-wide and not establishment-safe for franchisees.
+        if ($this->franchiseUnscopedFinancials($filters)) {
+            return ['visible' => false];
+        }
+
         $isAr = $filters['locale'] === 'ar';
         $costCenterIds = $this->costCenterIds($filters);
         $snap = app(AccountingLedgerOverviewService::class)->snapshot(
@@ -1394,12 +1428,25 @@ class ExecutiveDashboardService
 
     protected function expensesTotal(Carbon $start, Carbon $end, array $filters): float
     {
+        // Expenses / GL lack establishment_id — never surface HQ totals to franchisees.
+        if ($this->franchiseUnscopedFinancials($filters)) {
+            return 0.0;
+        }
+
         $docs = $this->expenseDocumentsTotal($start, $end, $filters);
         if ($docs > 0) {
             return $docs;
         }
 
         return (float) $this->expenseLedgerQuery($start, $end, $filters)->sum('aat.amount');
+    }
+
+    /**
+     * True when the caller is franchise-scoped and a metric cannot be establishment-filtered.
+     */
+    protected function franchiseUnscopedFinancials(array $filters): bool
+    {
+        return ! empty($filters['franchise_scoped']);
     }
 
     /**
@@ -1597,6 +1644,10 @@ class ExecutiveDashboardService
      */
     protected function monthlyExpenses($months, array $filters)
     {
+        if ($this->franchiseUnscopedFinancials($filters)) {
+            return collect();
+        }
+
         $q = DB::table('accounting_accounts_transactions as aat')
             ->join('accounting_accounts as aa', 'aa.id', '=', 'aat.accounting_account_id')
             ->selectRaw("DATE_FORMAT(aat.operation_date, '%Y-%m') as month, SUM(aat.amount) as total")
@@ -1810,8 +1861,13 @@ class ExecutiveDashboardService
         if (! empty($filters['month'])) {
             $query->where(DB::raw("DATE_FORMAT({$alias}.transaction_date, '%Y-%m')"), $filters['month']);
         }
-        if ($this->branchIds($filters) !== [] && Schema::hasColumn('transactions', 'establishment_id')) {
-            $query->whereIn($alias.'.establishment_id', $this->branchIds($filters));
+        if (Schema::hasColumn('transactions', 'establishment_id')) {
+            // HQ empty filter = no constraint; franchisee always constrained (empty → no rows).
+            FranchiseDataAccess::applyReportEstablishmentFilter(
+                $query,
+                $this->branchIds($filters),
+                $alias.'.establishment_id'
+            );
         }
         if ($this->costCenterIds($filters) !== [] && Schema::hasColumn('transactions', 'cost_center')) {
             $query->whereIn($alias.'.cost_center', $this->costCenterIds($filters));

@@ -16,6 +16,7 @@ use Modules\Inventory\Models\ProductInventoryTotal;
 use Modules\Inventory\Models\TransactionUtil;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\UnitTransfer;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\Inventory\Support\AuthorizesInventoryPages;
 use Modules\Inventory\Support\InventoryAccess;
 
@@ -190,6 +191,7 @@ class WasteController extends Controller implements HasMiddleware
 
         try {
             $establishmentId = (int) $validated['establishment']['id'];
+            FranchiseDataAccess::assertCanAccessEstablishment($establishmentId);
             $productIds = collect($request->items)->pluck('product.id')->map(fn ($id) => (int) $id)->unique()->values();
             $products = Product::whereIn('id', $productIds)->get()->keyBy('id');
             $prodTotals = ProductInventoryTotal::where('establishment_id', $establishmentId)

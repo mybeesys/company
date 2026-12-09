@@ -14,6 +14,7 @@ use Modules\Establishment\Models\Establishment;
 use Modules\Establishment\Models\EstPos;
 use Modules\Establishment\Services\EstablishmentInternalConsumptionTypeResolver;
 use Modules\Establishment\Services\EstablishmentPaymentAccountResolver;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Setting;
 use Modules\General\Models\Transaction;
 use Modules\General\Models\TransactionSellLine;
@@ -70,9 +71,10 @@ class SellApiController extends Controller
             $ref_no = SalesUtile::generateReferenceNumber('sell');
             $main_establishment = Establishment::notMain()->active()->first();
             $establishment_id = $request->establishment_id;
-            if ($request->establishment_id == $main_establishment->id) {
+            if ($main_establishment && $request->establishment_id == $main_establishment->id) {
                 $establishment_id = $main_establishment->id;
             }
+            FranchiseDataAccess::assertCanAccessEstablishment((int) $establishment_id);
             $created_by = Employee::find($request->user_id);
             if (! $created_by) {
                 return response()->json(['message' => 'Employee not found'], 404);

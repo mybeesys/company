@@ -14,9 +14,9 @@
         </div>
         <div class="card-toolbar">
             @dashboardcan(\Modules\Franchise\Support\FranchisePermissions::for('Companies', 'create'))
-            <button type="button" class="btn btn-primary" onclick="addCompanyModal()">
+            <a href="{{ route('franchise.companies.create') }}" class="btn btn-primary">
                 <i class="ki-outline ki-plus fs-2"></i> {{ __('franchise::lang.add_new') }}
-            </button>
+            </a>
             @enddashboardcan
         </div>
     </div>
@@ -33,5 +33,3 @@
         </thead>
     </table>
 </div>
-
-@include('franchise::companies.partials.company-modal')

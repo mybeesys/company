@@ -32,4 +32,18 @@ return [
         'route' => 'franchise.franchise.custom_menus.index',
         'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Menus', 'show'),
     ],
+    [
+        'id' => 'supply',
+        'label' => 'franchise::lang.supply_tab',
+        'icon' => 'fas fa-truck',
+        'route' => 'franchise.supply.index',
+        'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Supply', 'show'),
+    ],
+    [
+        'id' => 'fees',
+        'label' => 'franchise::lang.fees_tab',
+        'icon' => 'fas fa-percentage',
+        'route' => 'franchise.fees.index',
+        'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Fees', 'show'),
+    ],
 ];

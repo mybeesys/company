@@ -89,7 +89,7 @@ class Product extends Model
 
     /**
      * For grantee franchises, limit rows to franchise_product_permissions.
-     * permitted_type must match how rows were registered (product, ingredint, modifier, …).
+     * Ingredient grants accept both `ingredint` (canonical) and legacy `ingredient`.
      *
      * @param  \Illuminate\Database\Eloquent\Builder  $query
      * @param  string|array<int, string>  $permittedType
@@ -98,6 +98,7 @@ class Product extends Model
     {
         $user = auth()->user();
         if ($user && $user->franchise_id) {
+            // absolute: HQ catalog + own franchise rows
             if (! FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
                 return $query->where(function ($q) use ($user) {
                     $q->whereNull('franchise_id')
@@ -105,16 +106,15 @@ class Product extends Model
                 });
             }
 
-            return $query->where(function ($q) use ($user, $permittedType) {
-                $q->whereIn('id', function ($sub) use ($user, $permittedType) {
+            $types = FranchiseProductCatalog::expandPermittedTypes($permittedType);
+
+            // request|denied: granted permissions + own franchise rows only
+            return $query->where(function ($q) use ($user, $types) {
+                $q->whereIn('id', function ($sub) use ($user, $types) {
                     $sub->select('permitted_id')
                         ->from('franchise_product_permissions')
-                        ->where('franchise_id', $user->franchise_id);
-                    if (is_array($permittedType)) {
-                        $sub->whereIn('permitted_type', $permittedType);
-                    } else {
-                        $sub->where('permitted_type', $permittedType);
-                    }
+                        ->where('franchise_id', $user->franchise_id)
+                        ->whereIn('permitted_type', $types);
                 })
                     ->orWhere('franchise_id', $user->franchise_id);
             });

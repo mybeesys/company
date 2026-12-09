@@ -6,12 +6,16 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Modules\Franchise\Models\FranchiseCompanies;
+use Modules\Franchise\Services\FranchiseIdempotency;
+use Modules\Franchise\Services\FranchisePermissionSyncService;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\Product\Models\CustomMenu;
 
 class FranchiseCustomMenuController extends Controller
 {
     public function index()
     {
+        FranchiseDataAccess::assertGrantor(null, 'franchise::lang.fee_grantor_only');
         $franchises = FranchiseCompanies::all();
 
         return view('franchise::custom_menus.index', compact('franchises'));
@@ -19,6 +23,7 @@ class FranchiseCustomMenuController extends Controller
 
     public function getFranchiseData($id)
     {
+        FranchiseDataAccess::assertGrantor(null, 'franchise::lang.fee_grantor_only');
         $allowedProductIds = DB::table('franchise_product_permissions')
             ->where('franchise_id', $id)
             ->where('permitted_type', 'product')
@@ -60,35 +65,38 @@ class FranchiseCustomMenuController extends Controller
 
     public function update(Request $request)
     {
-        $franchiseId = $request->franchise_id;
-        $menuIds = $request->menu_ids ?? [];
-        $productsToGrant = $request->products_to_grant ?? [];
+        FranchiseDataAccess::assertGrantor(null, 'franchise::lang.fee_grantor_only');
 
-        DB::transaction(function () use ($franchiseId, $menuIds, $productsToGrant) {
-            DB::table('franchise_custom_menu_permissions')->where('franchise_id', $franchiseId)->delete();
-            $insertMenus = [];
-            foreach ($menuIds as $menuId) {
-                $insertMenus[] = [
-                    'franchise_id' => $franchiseId,
-                    'custom_menu_id' => $menuId,
-                    'created_at' => now(),
-                    'updated_at' => now(),
-                ];
-            }
-            if (! empty($insertMenus)) {
-                DB::table('franchise_custom_menu_permissions')->insert($insertMenus);
-            }
+        $request->validate([
+            'franchise_id' => 'required|exists:franchise_companies,id',
+            'menu_ids' => 'nullable|array',
+            'products_to_grant' => 'nullable|array',
+        ]);
 
-            if (! empty($productsToGrant)) {
-                foreach ($productsToGrant as $pId) {
-                    DB::table('franchise_product_permissions')->updateOrInsert(
-                        ['franchise_id' => $franchiseId, 'permitted_id' => $pId, 'permitted_type' => 'product'],
-                        ['updated_at' => now(), 'created_at' => now()]
-                    );
-                }
-            }
-        });
+        $franchiseId = (int) $request->franchise_id;
+        $idempotency = app(FranchiseIdempotency::class);
 
-        return response()->json(['message' => app()->getLocale() == 'ar' ? 'تم تحديث القوائم ومنح صلاحيات المنتجات المرتبطة تلقائياً' : 'Menus updated and product permissions granted automatically']);
+        return $idempotency->run(
+            $request,
+            'franchise.custom_menu_permissions.sync',
+            function () use ($request, $franchiseId, $idempotency) {
+                $result = app(FranchisePermissionSyncService::class)->syncCustomMenuPermissions(
+                    $franchiseId,
+                    $request->input('menu_ids', []),
+                    $request->input('products_to_grant', []),
+                    $idempotency->resolveKey($request),
+                );
+
+                return [200, [
+                    'message' => app()->getLocale() == 'ar'
+                        ? 'تم تحديث القوائم ومنح صلاحيات المنتجات المرتبطة تلقائياً'
+                        : 'Menus updated and product permissions granted automatically',
+                    'menus_added' => $result['menus_added'],
+                    'menus_removed' => $result['menus_removed'],
+                    'products_granted' => $result['products_granted'],
+                ]];
+            },
+            $franchiseId,
+        );
     }
 }

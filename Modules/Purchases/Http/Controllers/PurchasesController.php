@@ -18,6 +18,7 @@ use Modules\Accounting\Utils\AccountingUtil;
 use Modules\Accounting\Utils\PerpetualInventoryAccountResolver;
 use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Establishment\Models\Establishment;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Actions;
 use Modules\General\Models\Country;
 use Modules\General\Models\Setting;
@@ -761,6 +762,7 @@ class PurchasesController extends Controller
         if ($main_establishment && $request->storehouse == $main_establishment->id) {
             $establishment_id = $main_establishment->id;
         }
+        FranchiseDataAccess::assertCanAccessEstablishment((int) $establishment_id);
 
         $termsNotesData = null;
         if (isset($request->toggle_terms_notes)) {

@@ -133,6 +133,8 @@
 
 @section('script')
     <script src="https://cdn.jsdelivr.net/npm/apexcharts@3.35.0/dist/apexcharts.min.js"></script>
+    {{-- Required in Vite dev: @vitejs/plugin-react throws without this preamble, so .ed-page never mounts. --}}
+    @viteReactRefresh
     {{-- Matches vite.config.js buildDirectory (not the default public/build manifest). --}}
     @vite(['resources/components/executive-dashboard/main.jsx'], 'tenancy/assets/build')
     <script>

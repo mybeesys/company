@@ -5,6 +5,7 @@ namespace Modules\Inventory\Models;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Transaction;
 use Modules\General\Models\TransactionePurchasesLine;
 use Modules\General\Models\TransactionSellLine;
@@ -179,6 +180,10 @@ class TransactionUtil
         $validated['transfer_status'] = 'draft';
         $validated['created_by'] = Auth::user()->id;
         $validated['establishment_id'] = $request['establishment']['id'];
+        FranchiseDataAccess::assertCanAccessEstablishment((int) $validated['establishment_id']);
+        if ($withRelated) {
+            FranchiseDataAccess::assertCanAccessEstablishment((int) ($request['toEstablishment']['id'] ?? 0));
+        }
         $purchaseItems = $request['purshaseItems'] ?? ($request['items'] ?? []);
         $purchaseItems = self::fillMainUnit($purchaseItems);
         $sellItems = $request['items'] ?? [];
@@ -196,6 +201,7 @@ class TransactionUtil
             if ($withRelated) {
                 $validated['ref_no'] = self::generatePoNo($validated['type']);
                 $validated['establishment_id'] = $request['toEstablishment']['id'];
+                FranchiseDataAccess::assertCanAccessEstablishment((int) $validated['establishment_id']);
                 $validated['parent_id'] = $transaction->id;
                 $related = Transaction::create($validated);
                 $purchaseLines = self::createPurchaseLines($related->id, $purchaseItems, $sellLines);
@@ -301,6 +307,10 @@ class TransactionUtil
         $transaction->transaction_date = $validated['transaction_date'];
         $transaction->description = $validated['description'];
         $validated['establishment_id'] = $request['establishment']['id'];
+        FranchiseDataAccess::assertCanAccessEstablishment((int) $validated['establishment_id']);
+        if ($withRelated) {
+            FranchiseDataAccess::assertCanAccessEstablishment((int) ($request['toEstablishment']['id'] ?? 0));
+        }
         $purchaseItems = $request['purshaseItems'] ?? ($request['items'] ?? []);
         $purchaseItems = self::fillMainUnit($purchaseItems);
         $sellItems = $request['items'] ?? [];
@@ -315,6 +325,7 @@ class TransactionUtil
             $related->transaction_date = $validated['transaction_date'];
             $related->description = $validated['description'];
             $related['establishment_id'] = $request['toEstablishment']['id'];
+            FranchiseDataAccess::assertCanAccessEstablishment((int) $related['establishment_id']);
         }
         $items = $request['items'] ?? [];
         DB::transaction(function () use ($transaction, $sellItems, $purchaseItems, $withRelated, $related) {

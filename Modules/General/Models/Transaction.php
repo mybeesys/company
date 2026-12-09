@@ -13,6 +13,7 @@ use Modules\Employee\Models\Employee;
 use Modules\Establishment\Models\Establishment;
 use Modules\General\Support\Money;
 use Modules\General\Utils\TransactionUtils;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\Purchases\Support\PurchasesAccess;
 use Modules\Purchases\Support\PurchasesPermissions;
 use Modules\Sales\Support\SalesAccess;
@@ -35,6 +36,14 @@ class Transaction extends Model
         'service_fee_amount' => 'float',
         'service_fee_tax' => 'float',
     ];
+
+    protected static function booted(): void
+    {
+        // Franchisee: only transactions for their franchise establishments. HQ: unchanged.
+        static::addGlobalScope('franchiseEstablishmentIsolation', function (Builder $builder) {
+            FranchiseDataAccess::constrainEstablishmentColumn($builder, 'establishment_id');
+        });
+    }
 
     /**
      * Sell documents that count toward sales KPIs (excludes cashier internal consumption).

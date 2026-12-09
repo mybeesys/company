@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>عرض ديمو الفرنشايز — My Bee</title>
+  <style>
+    :root {
+      --brand: #e9b71f;
+      --brand-ink: #1e2129;
+      --soft: #fbf8ef;
+      --line: #ece7d8;
+      --muted: #7e8299;
+      --ok: #0d6b3c;
+      --warn: #b38600;
+      --info: #3e97ff;
+      --danger: #f1416c;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      height: 100%;
+      font-family: "Segoe UI", Tahoma, "Noto Sans Arabic", Arial, sans-serif;
+      background: #111318;
+      color: var(--brand-ink);
+    }
+    .deck {
+      height: 100%;
+      overflow: hidden;
+      position: relative;
+    }
+    .slide {
+      display: none;
+      height: 100%;
+      padding: 3.5rem 4.5rem 5rem;
+      background:
+        radial-gradient(900px 320px at 0% 0%, rgba(233, 183, 31, 0.18), transparent 55%),
+        linear-gradient(155deg, #fff 0%, var(--soft) 100%);
+      flex-direction: column;
+      justify-content: center;
+    }
+    .slide.active { display: flex; animation: rise .35s ease; }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .kicker {
+      color: var(--muted);
+      font-weight: 700;
+      font-size: .95rem;
+      letter-spacing: .04em;
+      margin-bottom: .6rem;
+    }
+    h1 {
+      margin: 0 0 1rem;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      line-height: 1.2;
+      font-weight: 800;
+    }
+    h2 {
+      margin: 0 0 .9rem;
+      font-size: clamp(1.6rem, 3vw, 2.4rem);
+      font-weight: 800;
+    }
+    .lead {
+      font-size: 1.2rem;
+      color: var(--muted);
+      font-weight: 600;
+      max-width: 48rem;
+      line-height: 1.6;
+      margin: 0 0 1.5rem;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 1rem;
+      margin-top: .5rem;
+    }
+    .card {
+      border: 1px solid var(--line);
+      border-radius: 1rem;
+      background: #fff;
+      padding: 1.1rem 1.2rem;
+      position: relative;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset-inline-start: 0;
+      top: .85rem;
+      bottom: .85rem;
+      width: 4px;
+      border-radius: 999px;
+      background: var(--brand);
+    }
+    .card h3 {
+      margin: 0 0 .45rem;
+      font-size: 1.05rem;
+      font-weight: 800;
+    }
+    .card p, .card li {
+      margin: 0;
+      color: #4b4f63;
+      font-size: .95rem;
+      line-height: 1.55;
+      font-weight: 600;
+    }
+    ul.clean {
+      margin: 0;
+      padding: 0 1.1rem 0 0;
+    }
+    ul.clean li { margin-bottom: .45rem; }
+    .path {
+      margin-top: 1.25rem;
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: .4rem;
+      align-items: center;
+      background: var(--brand-ink);
+      color: #fff;
+      border-radius: .85rem;
+      padding: .65rem 1rem;
+      font-size: .88rem;
+      font-weight: 700;
+    }
+    .path span.sep { opacity: .45; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      border-radius: .65rem;
+      padding: .35rem .7rem;
+      font-size: .8rem;
+      font-weight: 700;
+      border: 1px solid transparent;
+      margin: .15rem;
+    }
+    .st-draft { background: #f5f5f8; color: #7e8299; border-color: #e1e3ea; }
+    .st-submitted { background: #eef6ff; color: #3e97ff; border-color: #cce3ff; }
+    .st-approved { background: #e8fff3; color: #0d6b3c; border-color: #b7f0d4; }
+    .st-preparing { background: #f8f5ff; color: #7239ea; border-color: #ddcffc; }
+    .st-shipped { background: #fff4de; color: #c47d00; border-color: #ffd999; }
+    .st-received { background: #e8fff3; color: #0d6b3c; border-color: #b7f0d4; }
+    .st-closed { background: #1e2129; color: #fff; }
+    .st-cancelled { background: #fff5f8; color: #f1416c; border-color: #ffc5d3; }
+    .hero-brand {
+      font-size: .95rem;
+      font-weight: 800;
+      color: var(--brand-ink);
+      background: var(--brand);
+      display: inline-block;
+      padding: .4rem .85rem;
+      border-radius: .7rem;
+      margin-bottom: 1rem;
+    }
+    .footer-bar {
+      position: fixed;
+      inset-inline: 0;
+      bottom: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+      padding: .75rem 1.5rem;
+      background: rgba(30, 33, 41, 0.92);
+      color: #fff;
+      z-index: 20;
+      font-size: .85rem;
+      font-weight: 600;
+    }
+    .footer-bar .hint { opacity: .7; }
+    .nav-btns { display: flex; gap: .5rem; }
+    .nav-btns button {
+      border: 0;
+      border-radius: .6rem;
+      padding: .45rem .9rem;
+      font-weight: 700;
+      cursor: pointer;
+      background: var(--brand);
+      color: var(--brand-ink);
+    }
+    .nav-btns button.ghost {
+      background: transparent;
+      color: #fff;
+      border: 1px solid rgba(255,255,255,.25);
+    }
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap: 1.25rem;
+      align-items: start;
+    }
+    .timeline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .4rem;
+      align-items: center;
+      margin-top: .75rem;
+    }
+    .timeline .arrow { color: var(--muted); font-weight: 700; }
+    .agenda-num {
+      width: 2rem;
+      height: 2rem;
+      border-radius: 999px;
+      background: var(--brand);
+      color: var(--brand-ink);
+      display: inline-grid;
+      place-items: center;
+      font-weight: 800;
+      margin-inline-end: .55rem;
+      flex-shrink: 0;
+    }
+    .agenda-item {
+      display: flex;
+      align-items: center;
+      margin-bottom: .85rem;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+    .big-list li {
+      font-size: 1.1rem;
+      margin-bottom: .7rem;
+      font-weight: 650;
+      color: #3a3f55;
+    }
+    @media (max-width: 900px) {
+      .slide { padding: 2rem 1.25rem 5.5rem; }
+      .two-col { grid-template-columns: 1fr; }
+    }
+    @media print {
+      .footer-bar { display: none; }
+      .slide { display: flex !important; page-break-after: always; height: auto; min-height: 100vh; animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck" id="deck">
+
+    <!-- 1 -->
+    <section class="slide active" data-title="الافتتاح">
+      <div class="hero-brand">MY BEE · Franchise</div>
+      <div class="kicker">عرض تجريبي للعميل</div>
+      <h1>منصة إدارة الفرنشايز<br/>من الممنوح حتى الرسوم والتوريد</h1>
+      <p class="lead">دورة عمل متكاملة بالعربية: ممنوحون، عقود، فروع، منتجات، توريد، ورسوم — مع عزل بيانات المانح عن الممنوح.</p>
+      <div class="grid">
+        <div class="card"><h3>هدف العرض</h3><p>إظهار القيمة التشغيلية جاهزة للاستخدام، لا مجرد شاشات.</p></div>
+        <div class="card"><h3>المدة المقترحة</h3><p>8–12 دقيقة مسار حي + أسئلة.</p></div>
+        <div class="card"><h3>اللغة والهوية</h3><p>واجهة RTL بلون My Bee الأصفر وصفحات احترافية كاملة.</p></div>
+      </div>
+    </section>
+
+    <!-- 2 -->
+    <section class="slide" data-title="الأجندة">
+      <div class="kicker">خريطة العرض</div>
+      <h2>ما سنمرّ عليه اليوم</h2>
+      <div style="margin-top:1.25rem">
+        <div class="agenda-item"><span class="agenda-num">1</span> مركز الفرنشايز والممنوحون</div>
+        <div class="agenda-item"><span class="agenda-num">2</span> العقود كمصدر وحيد للنسب</div>
+        <div class="agenda-item"><span class="agenda-num">3</span> الفروع وحدّ الوحدات</div>
+        <div class="agenda-item"><span class="agenda-num">4</span> دورة التوريد (مانح ↔ ممنوح)</div>
+        <div class="agenda-item"><span class="agenda-num">5</span> رسوم الامتياز والتسويق</div>
+        <div class="agenda-item"><span class="agenda-num">6</span> المنتجات والقوائم + العزل والحوكمة</div>
+      </div>
+    </section>
+
+    <!-- 3 -->
+    <section class="slide" data-title="المركز">
+      <div class="kicker">01 · مركز الامتياز</div>
+      <h2>لوحة واحدةحدة لكل عمليات الفرنشايز</h2>
+      <p class="lead">تبويبات حسب الصلاحية دون الخروج للنظام العام: ممنوحون، فروع، منتجات، قوائم، توريد، رسوم.</p>
+      <div class="grid">
+        <div class="card"><h3>ممنوحون</h3><p>ملفات الشركات والعقود.</p></div>
+        <div class="card"><h3>فروع</h3><p>ضمن طاقة العقد النشط.</p></div>
+        <div class="card"><h3>منتجات / قوائم</h3><p>توزيع الكتالوج والقوائم.</p></div>
+        <div class="card"><h3>توريد / رسوم</h3><p>تشغيل يومي واحتساب شهري.</p></div>
+      </div>
+      <div class="path">/franchise/companies <span class="sep">→</span> التبويبات</div>
+    </section>
+
+    <!-- 4 -->
+    <section class="slide" data-title="الممنوحون">
+      <div class="kicker">02 · الممنوحون</div>
+      <h2>ملف ممنوح كامل — ليس نموذجاً عابراً</h2>
+      <div class="two-col">
+        <div>
+          <ul class="clean big-list">
+            <li>قائمة بفلاتر: بلا عقد / ساري / منتهي</li>
+            <li>صفحة إضافة وتعديل احترافية مع معاينة حيّة</li>
+            <li>هوية، عنوان وطني، تواصل، حساب محاسبي</li>
+            <li>سياسة إضافة المنتجات: مطلقة / بطلب / مرفوض</li>
+            <li>صفحة عرض: إحصاءات + عقود نشطة ورسومها</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>نقطة ديمو قوية</h3>
+          <p>أظهر أن تعديل الممنوح صفحة كاملة بهوية العلامة، وليست نافذة منبثقة قديمة.</p>
+        </div>
+      </div>
+      <div class="path">/franchise/companies <span class="sep">→</span> create / {id} / edit</div>
+    </section>
+
+    <!-- 5 -->
+    <section class="slide" data-title="العقود">
+      <div class="kicker">03 · العقود</div>
+      <h2>العقد = مصدر الحقيقة للنسب</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>أساسيات العقد</h3>
+          <ul class="clean">
+            <li>بداية ومدة وعدد الوحدات</li>
+            <li>ملف عقد (PDF/صورة)</li>
+            <li>ملاحظات وتمديد لاحق</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>رسوم داخل العقد</h3>
+          <ul class="clean">
+            <li>امتياز وتسويق بشكل مستقل</li>
+            <li>نسبة / ثابت / حد أدنى / شرائح</li>
+            <li>نطاق: لكل فرع أو إجمالي الممنوح</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>حوكمة مهمة</h3>
+          <ul class="clean">
+            <li>مزامنة القواعد من العقد</li>
+            <li>الاستحقاقات السابقة لا تُمس</li>
+            <li>لقطة قاعدة (rule snapshot) لكل احتساب</li>
+          </ul>
+        </div>
+      </div>
+      <div class="path">/franchise/companies/{id}/contracts/create <span class="sep">·</span> /franchise/contracts/{id}/edit</div>
+    </section>
+
+    <!-- 6 -->
+    <section class="slide" data-title="الفروع">
+      <div class="kicker">04 · الفروع</div>
+      <h2>فروع ضمن حدّ الوحدات في العقد</h2>
+      <div class="two-col">
+        <ul class="clean big-list">
+          <li>لا فرع بلا عقد نشط وطاقة متبقية</li>
+          <li>شريط طاقة: المستخدم / الأقصى + المتبقي</li>
+          <li>ملكية الفرع ثابتة للممنوح بعد الإنشاء</li>
+          <li>كود، اسم، موقع، ثيم، تفعيل/إيقاف</li>
+        </ul>
+        <div class="card">
+          <h3>رسالة للعميل</h3>
+          <p>الامتياز منضبط تعاقدياً: عدد الفروع لا يتجاوز ما اتُفق عليه في العقد.</p>
+        </div>
+      </div>
+      <div class="path">/franchise/branches <span class="sep">→</span> create / edit</div>
+    </section>
+
+    <!-- 7 -->
+    <section class="slide" data-title="التوريد">
+      <div class="kicker">05 · التوريد</div>
+      <h2>دورة توريد كاملة بين المانح والممنوح</h2>
+      <div class="timeline">
+        <span class="badge st-draft">مسودة</span><span class="arrow">←</span>
+        <span class="badge st-submitted">مُرسل</span><span class="arrow">←</span>
+        <span class="badge st-approved">معتمد</span><span class="arrow">←</span>
+        <span class="badge st-preparing">تجهيز</span><span class="arrow">←</span>
+        <span class="badge st-shipped">شحن</span><span class="arrow">←</span>
+        <span class="badge st-received">استلام</span><span class="arrow">←</span>
+        <span class="badge st-closed">إقفال</span>
+      </div>
+      <div class="grid" style="margin-top:1.25rem">
+        <div class="card">
+          <h3>إنشاء الطلب</h3>
+          <p>صفحة مستقلة: ممنوح، فرع، أصناف، أسعار، ملخص فاتورة بأسلوب المبيعات.</p>
+        </div>
+        <div class="card">
+          <h3>عرض المستند</h3>
+          <p>مثل فاتورة: أطراف، بنود كميات، ملخص مالي، مسودتا مبيعات ومشتريات.</p>
+        </div>
+        <div class="card">
+          <h3>سجل الحالة</h3>
+          <p>جدول من الأحدث للأقدم مع شارات ملوّنة لكل حالة.</p>
+        </div>
+      </div>
+      <div class="path">/franchise/supply <span class="sep">→</span> create <span class="sep">→</span> /franchise/supply/{id}</div>
+    </section>
+
+    <!-- 8 -->
+    <section class="slide" data-title="الرسوم">
+      <div class="kicker">06 · الرسوم</div>
+      <h2>احتساب Royalty و Marketing باحتراف</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>مصدر النسب</h3>
+          <ul class="clean">
+            <li>القواعد للقراءة فقط من العقد</li>
+            <li>التعديل يتم من صفحة العقد</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>سير الاستحقاق</h3>
+          <ul class="clean">
+            <li>احتساب ← مراجعة ← اعتماد</li>
+            <li>تسوية دائن/مدين بشفافية</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>التفاصيل (Drill-down)</h3>
+          <ul class="clean">
+            <li>جداول مشمول/مستبعد مفهومة</li>
+            <li>بدون تفريغ JSON مرعب</li>
+            <li>فواتير التوريد مستبعدة دائماً</li>
+          </ul>
+        </div>
+      </div>
+      <div class="path">/franchise/fees</div>
+    </section>
+
+    <!-- 9 -->
+    <section class="slide" data-title="المنتجات">
+      <div class="kicker">07 · المنتجات والقوائم</div>
+      <h2>الكتالوج تحت سيطرة المانح</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>صلاحيات المنتجات</h3>
+          <p>تفعيل أصناف/مكونات/موديفايرات لكل ممنوح من الكتالوج الرئيسي.</p>
+        </div>
+        <div class="card">
+          <h3>سياسة الإضافة</h3>
+          <p>مطلقة، بطلب موافقة، أو مرفوض — مع مسار اعتماد عند الحاجة.</p>
+        </div>
+        <div class="card">
+          <h3>القوائم المخصصة</h3>
+          <p>تفعيل قوائم لكل ممنوح مع تنبيه النواقص المرتبطة.</p>
+        </div>
+      </div>
+      <div class="path">/franchise/products-management <span class="sep">·</span> /franchise/custom-menus</div>
+    </section>
+
+    <!-- 10 -->
+    <section class="slide" data-title="العزل">
+      <div class="kicker">08 · العزل والحوكمة</div>
+      <h2>مانح يرى الشبكة… ممنوح يرى عالمه فقط</h2>
+      <div class="grid">
+        <div class="card">
+          <h3>عزل البيانات</h3>
+          <p>الممنوح مقيد بشركته وفروعه وطلباته واستحقاقاته.</p>
+        </div>
+        <div class="card">
+          <h3>هويات محاسبية</h3>
+          <p>ربط صريح: الممنوح كعميل والمانح كمورّد على مستندات التوريد.</p>
+        </div>
+        <div class="card">
+          <h3>سلامة التشغيل</h3>
+          <p>تدقيق للأحداث الحساسة + حماية تكرار الطلبات (Idempotency).</p>
+        </div>
+        <div class="card">
+          <h3>فصل المحركات</h3>
+          <p>مسودات فوترة التوريد معزولة عن محرك رسوم الامتياز.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 11 -->
+    <section class="slide" data-title="مسار الديمو">
+      <div class="kicker">سيناريو العرض الحي</div>
+      <h2>مسار 10 دقائق — اضغط بالترتيب</h2>
+      <ul class="clean big-list">
+        <li><strong>1.</strong> قائمة الممنوحين والفلاتر</li>
+        <li><strong>2.</strong> فتح ممنوح → عقد بنسب وعدد وحدات</li>
+        <li><strong>3.</strong> إنشاء فرع وإظهار شريط الطاقة</li>
+        <li><strong>4.</strong> طلب توريد جديد → اعتماد/شحن → صفحة التفاصيل والسجل</li>
+        <li><strong>5.</strong> رسوم: احتساب فترة → تفاصيل الاستبعاد → اعتماد</li>
+        <li><strong>6.</strong> لمحة منتجات/قوائم + فرق صلاحيات المانح/الممنوح إن توفر حسابان</li>
+      </ul>
+      <div class="path">companies → contract → branches → supply → fees</div>
+    </section>
+
+    <!-- 12 -->
+    <section class="slide" data-title="الختام">
+      <div class="hero-brand">MY BEE</div>
+      <h1>الفرنشايز جاهز للتشغيل</h1>
+      <p class="lead">من التعاقد والحدود التشغيلية، إلى التوريد والفوترة، وصولاً لاحتساب الرسوم باعتماد واضح — كلّه بهوية واحدةحدة وتجربة عربية احترافية.</p>
+      <div class="grid">
+        <div class="card"><h3>ما نعرضه اليوم</h3><p>قيمة عملية يمكن لمسها على الشاشة.</p></div>
+        <div class="card"><h3>ما نقدّمه بعد العرض</h3><p>ضبط بيانات العميل ومسار تدريب الفريق.</p></div>
+        <div class="card"><h3>السؤال التالي</h3><p>أي مسار تريدون تشغيله أولاً: توريد أم رسوم؟</p></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="footer-bar">
+    <div>
+      <span id="slideLabel">1 / 12</span>
+      <span class="hint"> · أسهم لوحة المفاتيح · F للملء الكامل · P للطباعة</span>
+    </div>
+    <div class="nav-btns">
+      <button type="button" class="ghost" id="prevBtn">السابق</button>
+      <button type="button" id="nextBtn">التالي</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      let i = 0;
+      const label = document.getElementById('slideLabel');
+
+      function show(n) {
+        i = Math.max(0, Math.min(slides.length - 1, n));
+        slides.forEach((s, idx) => s.classList.toggle('active', idx === i));
+        label.textContent = (i + 1) + ' / ' + slides.length + ' — ' + (slides[i].dataset.title || '');
+      }
+
+      document.getElementById('prevBtn').addEventListener('click', () => show(i - 1));
+      document.getElementById('nextBtn').addEventListener('click', () => show(i + 1));
+
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); show(i - 1); }
+        if (e.key === 'ArrowRight' || e.key === 'PageDown' || e.key === ' ') { e.preventDefault(); show(i + 1); }
+        if (e.key === 'Home') show(0);
+        if (e.key === 'End') show(slides.length - 1);
+        if (e.key === 'f' || e.key === 'F') {
+          if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+          else document.exitFullscreen?.();
+        }
+        if (e.key === 'p' || e.key === 'P') window.print();
+      });
+
+      show(0);
+    })();
+  </script>
+</body>
+</html>

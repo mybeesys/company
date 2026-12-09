@@ -6,7 +6,7 @@ namespace Modules\Franchise\Support;
  * Franchise EMS names (must match dashboard-permissions.php).
  * Keep the existing prefix "Franchise Companies" — wildcard is Franchise Companies.all.{action}.
  *
- * Tabs: Companies, Branches, Products (show/update), Menus (show/update).
+ * Tabs: Companies, Branches, Products, Menus, Supply, Fees, Visits, OpsVisits.
  * Contracts live on the company page and follow Companies CUD.
  */
 final class FranchisePermissions
@@ -45,6 +45,38 @@ final class FranchisePermissions
 
     public const MENUS_UPDATE = 'Franchise Companies.Menus.update';
 
+    public const SUPPLY_SHOW = 'Franchise Companies.Supply.show';
+
+    public const SUPPLY_CREATE = 'Franchise Companies.Supply.create';
+
+    public const SUPPLY_UPDATE = 'Franchise Companies.Supply.update';
+
+    public const SUPPLY_DELETE = 'Franchise Companies.Supply.delete';
+
+    public const FEES_SHOW = 'Franchise Companies.Fees.show';
+
+    public const FEES_CREATE = 'Franchise Companies.Fees.create';
+
+    public const FEES_UPDATE = 'Franchise Companies.Fees.update';
+
+    public const FEES_DELETE = 'Franchise Companies.Fees.delete';
+
+    public const VISITS_SHOW = 'Franchise Companies.Visits.show';
+
+    public const VISITS_CREATE = 'Franchise Companies.Visits.create';
+
+    public const VISITS_UPDATE = 'Franchise Companies.Visits.update';
+
+    public const VISITS_DELETE = 'Franchise Companies.Visits.delete';
+
+    public const OPS_VISITS_SHOW = 'Franchise Companies.OpsVisits.show';
+
+    public const OPS_VISITS_CREATE = 'Franchise Companies.OpsVisits.create';
+
+    public const OPS_VISITS_UPDATE = 'Franchise Companies.OpsVisits.update';
+
+    public const OPS_VISITS_DELETE = 'Franchise Companies.OpsVisits.delete';
+
     /**
      * Tab gate: entity permission OR Franchise Companies.all.{action}.
      *
@@ -74,6 +106,10 @@ final class FranchisePermissions
             self::BRANCHES_SHOW,
             self::PRODUCTS_SHOW,
             self::MENUS_SHOW,
+            self::SUPPLY_SHOW,
+            self::FEES_SHOW,
+            self::VISITS_SHOW,
+            self::OPS_VISITS_SHOW,
         ]));
     }
 
@@ -84,7 +120,7 @@ final class FranchisePermissions
      */
     public static function tabEntities(): array
     {
-        return ['Companies', 'Branches', 'Products', 'Menus'];
+        return ['Companies', 'Branches', 'Products', 'Menus', 'Supply', 'Fees', 'Visits', 'OpsVisits'];
     }
 
     /**
@@ -112,6 +148,30 @@ final class FranchisePermissions
             'Menus', 'menus' => [
                 'show' => self::MENUS_SHOW,
                 'update' => self::MENUS_UPDATE,
+            ],
+            'Supply', 'supply' => [
+                'show' => self::SUPPLY_SHOW,
+                'create' => self::SUPPLY_CREATE,
+                'update' => self::SUPPLY_UPDATE,
+                'delete' => self::SUPPLY_DELETE,
+            ],
+            'Fees', 'fees' => [
+                'show' => self::FEES_SHOW,
+                'create' => self::FEES_CREATE,
+                'update' => self::FEES_UPDATE,
+                'delete' => self::FEES_DELETE,
+            ],
+            'Visits', 'visits' => [
+                'show' => self::VISITS_SHOW,
+                'create' => self::VISITS_CREATE,
+                'update' => self::VISITS_UPDATE,
+                'delete' => self::VISITS_DELETE,
+            ],
+            'OpsVisits', 'opsvisits', 'ops_visits' => [
+                'show' => self::OPS_VISITS_SHOW,
+                'create' => self::OPS_VISITS_CREATE,
+                'update' => self::OPS_VISITS_UPDATE,
+                'delete' => self::OPS_VISITS_DELETE,
             ],
             default => throw new \InvalidArgumentException("Unknown franchise EMS entity [{$entity}]"),
         };
