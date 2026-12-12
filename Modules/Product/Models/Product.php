@@ -96,31 +96,7 @@ class Product extends Model
      */
     public function scopeRestrictByFranchise($query, $permittedType = 'product')
     {
-        $user = auth()->user();
-        if ($user && $user->franchise_id) {
-            // absolute: HQ catalog + own franchise rows
-            if (! FranchiseProductCatalog::restrictsToGrantedProductsOnly($user)) {
-                return $query->where(function ($q) use ($user) {
-                    $q->whereNull('franchise_id')
-                        ->orWhere('franchise_id', $user->franchise_id);
-                });
-            }
-
-            $types = FranchiseProductCatalog::expandPermittedTypes($permittedType);
-
-            // request|denied: granted permissions + own franchise rows only
-            return $query->where(function ($q) use ($user, $types) {
-                $q->whereIn('id', function ($sub) use ($user, $types) {
-                    $sub->select('permitted_id')
-                        ->from('franchise_product_permissions')
-                        ->where('franchise_id', $user->franchise_id)
-                        ->whereIn('permitted_type', $types);
-                })
-                    ->orWhere('franchise_id', $user->franchise_id);
-            });
-        }
-
-        return $query->whereNull('franchise_id');
+        return FranchiseProductCatalog::restrictListQuery($query, $permittedType);
     }
 
     public function scopeActive($query)

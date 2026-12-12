@@ -3,6 +3,8 @@
 namespace App\Helpers;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Modules\Franchise\Support\FranchiseDataAccess;
 
 /**
  * Grantor (مانح): franchise with product_permission "absolute" uses the full HQ catalog.
@@ -111,6 +113,76 @@ final class FranchiseProductCatalog
         }
 
         return array_values(array_unique($expanded));
+    }
+
+    /**
+     * Shared HQ / non-franchise rows (NULL or 0). Used only when isolation applies.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder  $query
+     */
+    public static function constrainToSharedOwner($query, string $column = 'franchise_id'): void
+    {
+        $query->where(function ($q) use ($column) {
+            $q->whereNull($column)->orWhere($column, 0);
+        });
+    }
+
+    /**
+     * List isolation for product catalog trees.
+     * Tenants without the franchise module skip all franchise_id filters.
+     *
+     * @param  \Illuminate\Database\Eloquent\Builder  $query
+     * @param  string|array<int, string>|null  $permittedType  product/ingredient/modifier grants; null = own+shared
+     */
+    public static function restrictListQuery($query, string|array|null $permittedType = 'product')
+    {
+        $user = function_exists('auth') ? auth()->user() : null;
+        if (! FranchiseDataAccess::isolationApplies($user)) {
+            return $query;
+        }
+
+        try {
+            $table = $query->getModel()?->getTable();
+            if ($table && ! Schema::hasColumn($table, 'franchise_id')) {
+                return $query;
+            }
+        } catch (\Throwable) {
+            // Schema unavailable (CLI/unit): keep isolation SQL for entitled tenants.
+        }
+
+        if (! $user || empty($user->franchise_id)) {
+            self::constrainToSharedOwner($query);
+
+            return $query;
+        }
+
+        if ($permittedType === null) {
+            return $query->where(function ($q) use ($user) {
+                $q->whereNull('franchise_id')
+                    ->orWhere('franchise_id', 0)
+                    ->orWhere('franchise_id', $user->franchise_id);
+            });
+        }
+
+        if (! self::restrictsToGrantedProductsOnly($user)) {
+            return $query->where(function ($q) use ($user) {
+                $q->whereNull('franchise_id')
+                    ->orWhere('franchise_id', 0)
+                    ->orWhere('franchise_id', $user->franchise_id);
+            });
+        }
+
+        $types = self::expandPermittedTypes($permittedType);
+
+        return $query->where(function ($q) use ($user, $types) {
+            $q->whereIn('id', function ($sub) use ($user, $types) {
+                $sub->select('permitted_id')
+                    ->from('franchise_product_permissions')
+                    ->where('franchise_id', $user->franchise_id)
+                    ->whereIn('permitted_type', $types);
+            })
+                ->orWhere('franchise_id', $user->franchise_id);
+        });
     }
 
     /**

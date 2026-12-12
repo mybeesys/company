@@ -50,8 +50,14 @@ class ModifierClass extends Model
     {
         $user = auth()->user();
 
+        if (! \Modules\Franchise\Support\FranchiseDataAccess::isolationApplies($user)) {
+            return $query;
+        }
+
         if (! $user || empty($user->franchise_id)) {
-            return $query->whereNull('franchise_id');
+            \App\Helpers\FranchiseProductCatalog::constrainToSharedOwner($query);
+
+            return $query;
         }
 
         // Franchisee: own classes + shared HQ classes that still have visible modifiers.

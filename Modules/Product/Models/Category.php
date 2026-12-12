@@ -45,9 +45,15 @@ class Category extends Model
     {
         $user = auth()->user();
 
-        // HQ / franchisor: shared catalog only (never franchisee-owned rows).
+        if (! \Modules\Franchise\Support\FranchiseDataAccess::isolationApplies($user)) {
+            return $query;
+        }
+
+        // Grantor HQ (franchise entitled, no franchise_id): shared catalog only.
         if (! $user || empty($user->franchise_id)) {
-            return $query->whereNull('franchise_id');
+            \App\Helpers\FranchiseProductCatalog::constrainToSharedOwner($query);
+
+            return $query;
         }
 
         $absolute = ! \App\Helpers\FranchiseProductCatalog::restrictsToGrantedProductsOnly($user);

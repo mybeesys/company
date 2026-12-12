@@ -54,17 +54,7 @@ class Subcategory extends Model
 
     public function scopeRestrictByFranchise($query)
     {
-        $user = auth()->user();
-
-        if (! $user || empty($user->franchise_id)) {
-            return $query->whereNull('franchise_id');
-        }
-
-        // Franchisee: own rows + shared HQ rows.
-        return $query->where(function ($q) use ($user) {
-            $q->whereNull('franchise_id')
-                ->orWhere('franchise_id', $user->franchise_id);
-        });
+        return \App\Helpers\FranchiseProductCatalog::restrictListQuery($query, null);
     }
 
     public function children()

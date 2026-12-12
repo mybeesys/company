@@ -37,9 +37,15 @@ class CustomMenu extends Model
     {
         $user = auth()->user();
 
-        // HQ / franchisor: shared menus only.
+        if (! \Modules\Franchise\Support\FranchiseDataAccess::isolationApplies($user)) {
+            return $query;
+        }
+
+        // Grantor HQ: shared menus only.
         if (! $user || empty($user->franchise_id)) {
-            return $query->whereNull('franchise_id');
+            \App\Helpers\FranchiseProductCatalog::constrainToSharedOwner($query);
+
+            return $query;
         }
 
         // absolute: shared HQ + own
