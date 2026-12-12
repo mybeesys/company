@@ -34,9 +34,14 @@ class Attribute extends Model
     {
         $user = auth()->user();
 
-        // HQ / franchisor: shared catalog only.
+        if (! \Modules\Franchise\Support\FranchiseDataAccess::isolationApplies($user)) {
+            return $query;
+        }
+
         if (! $user || empty($user->franchise_id)) {
-            return $query->whereNull('franchise_id');
+            \App\Helpers\FranchiseProductCatalog::constrainToSharedOwner($query);
+
+            return $query;
         }
 
         // absolute: HQ shared + own franchise rows

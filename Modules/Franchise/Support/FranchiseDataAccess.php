@@ -11,6 +11,51 @@ use Modules\Establishment\Models\Establishment;
  */
 final class FranchiseDataAccess
 {
+    /** @var array<string, bool> */
+    private static array $isolationMemo = [];
+
+    /**
+     * Whether franchise catalog/establishment isolation should run.
+     * Franchisee employees always isolate. Grantor HQ isolates only when the
+     * tenant is entitled to the franchise module. A normal restaurant without
+     * a franchise subscription must see the full catalog unchanged.
+     */
+    public static function isolationApplies(?object $user = null): bool
+    {
+        $user = $user ?? (function_exists('auth') ? auth()->user() : null);
+        if ($user && ! empty($user->franchise_id)) {
+            return true;
+        }
+
+        $companyId = 0;
+        try {
+            if (function_exists('get_company_id')) {
+                $companyId = (int) (get_company_id() ?: 0);
+            }
+        } catch (\Throwable) {
+            $companyId = 0;
+        }
+
+        $memoKey = 'c'.$companyId;
+        if (array_key_exists($memoKey, self::$isolationMemo)) {
+            return self::$isolationMemo[$memoKey];
+        }
+
+        try {
+            self::$isolationMemo[$memoKey] = function_exists('tenant_entitled')
+                && tenant_entitled('franchise');
+        } catch (\Throwable) {
+            self::$isolationMemo[$memoKey] = false;
+        }
+
+        return self::$isolationMemo[$memoKey];
+    }
+
+    public static function forgetIsolationMemo(): void
+    {
+        self::$isolationMemo = [];
+    }
+
     /**
      * null = no franchise constraint (HQ / guest contexts without franchise).
      * When called with an explicit user that has franchise_id but outside HTTP/DB

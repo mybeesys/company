@@ -36,13 +36,19 @@ class Establishment extends Model
          */
         static::addGlobalScope('excludeFranchise', function (Builder $builder) {
             $user = auth()->user();
+            if (! \Modules\Franchise\Support\FranchiseDataAccess::isolationApplies($user)) {
+                return;
+            }
+
             if ($user && ! empty($user->franchise_id)) {
                 $builder->where('franchise_id', (int) $user->franchise_id);
 
                 return;
             }
 
-            $builder->whereNull('franchise_id');
+            $builder->where(function (Builder $q) {
+                $q->whereNull('franchise_id')->orWhere('franchise_id', 0);
+            });
         });
     }
 

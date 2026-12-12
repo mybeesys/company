@@ -163,6 +163,7 @@ class FranchiseIsolationHardeningTest extends TestCase
 
         $this->assertStringContainsString("addGlobalScope('excludeFranchise'", $src);
         $this->assertStringContainsString("where('franchise_id', (int) \$user->franchise_id)", $src);
+        $this->assertStringContainsString('isolationApplies', $src);
         $this->assertStringContainsString('whereNull(\'franchise_id\')', $src);
     }
 

@@ -61,6 +61,27 @@ class FranchiseP0IsolationTest extends TestCase
         $this->assertFalse(FranchiseDataAccess::isFranchisee($user));
     }
 
+    public function test_catalog_isolation_skips_tenants_without_franchise_subscription(): void
+    {
+        FranchiseDataAccess::forgetIsolationMemo();
+
+        $plain = new class
+        {
+            public $franchise_id = null;
+        };
+        $franchisee = new class
+        {
+            public $franchise_id = 19;
+        };
+
+        $this->assertFalse(FranchiseDataAccess::isolationApplies($plain));
+        $this->assertTrue(FranchiseDataAccess::isolationApplies($franchisee));
+        $this->assertStringContainsString('tenant_entitled', file_get_contents(dirname(__DIR__, 2).'/Modules/Franchise/Support/FranchiseDataAccess.php'));
+        $this->assertStringContainsString('isolationApplies', file_get_contents(dirname(__DIR__, 2).'/app/Helpers/FranchiseProductCatalog.php'));
+        $this->assertStringContainsString('restrictListQuery', file_get_contents(dirname(__DIR__, 2).'/Modules/Product/Models/Product.php'));
+        $this->assertStringContainsString('isolationApplies', file_get_contents(dirname(__DIR__, 2).'/Modules/Establishment/Models/Establishment.php'));
+    }
+
     public function test_franchisee_role_denies_hub_admin_but_not_supply(): void
     {
         foreach (FranchiseeRolePermissions::deniedNamePrefixes() as $prefix) {
