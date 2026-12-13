@@ -19,6 +19,7 @@ return [
     'franchise_ops_visits' => 'متابعة تشغيل الفروع',
     'franchise_product_mgmt' => 'إدارة المنتجات',
     'custom_menus_mgmt' => 'إدارة صلاحيات القوائم',
+    'franchisee_requests' => 'طلبات الممنوحين',
 
     'franchise' => 'الامتياز التجاري',
     'franchise_com' => 'شركات الامتياز التجاري',

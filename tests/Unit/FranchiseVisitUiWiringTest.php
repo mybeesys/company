@@ -18,8 +18,13 @@ class FranchiseVisitUiWiringTest extends TestCase
         $this->assertStringContainsString('FranchiseVisitController', $routes);
 
         $menu = file_get_contents($this->repoPath('config/menu.php'));
-        $this->assertStringContainsString("'name' => 'franchise_visits'", $menu);
-        $this->assertStringContainsString('franchise/visits', $menu);
+        $this->assertStringNotContainsString("'name' => 'franchise_visits'", $menu);
+        $this->assertStringNotContainsString("'url' => 'franchise/visits'", $menu);
+
+        $workspace = file_get_contents($this->repoPath('Modules/Franchise/resources/views/partials/workspace-nav.blade.php'));
+        $helper = file_get_contents($this->repoPath('Modules/Franchise/Support/FranchiseWorkspace.php'));
+        $this->assertStringContainsString('workspace_sub_visits', $workspace);
+        $this->assertStringContainsString("route('franchise.visits.index'", $helper);
 
         $arMenu = include $this->repoPath('resources/lang/ar/menuItemLang.php');
         $this->assertSame('تقييم الفروع', $arMenu['franchise_visits']);
@@ -55,9 +60,14 @@ class FranchiseVisitUiWiringTest extends TestCase
         $this->assertStringContainsString("name('assign')", $routes);
 
         $menu = file_get_contents($this->repoPath('config/menu.php'));
-        $this->assertStringContainsString("'name' => 'franchise_ops_visits'", $menu);
-        $this->assertStringContainsString('franchise/ops-visits', $menu);
-        $this->assertStringContainsString("'name' => 'franchise_visits'", $menu);
+        $this->assertStringNotContainsString("'name' => 'franchise_ops_visits'", $menu);
+        $this->assertStringNotContainsString("'url' => 'franchise/ops-visits'", $menu);
+        $this->assertStringContainsString("'name' => 'franchisee_requests'", $menu);
+
+        $workspace = file_get_contents($this->repoPath('Modules/Franchise/resources/views/partials/workspace-nav.blade.php'));
+        $helper = file_get_contents($this->repoPath('Modules/Franchise/Support/FranchiseWorkspace.php'));
+        $this->assertStringContainsString('workspace_sub_ops', $workspace);
+        $this->assertStringContainsString("route('franchise.ops-visits.index'", $helper);
 
         $arMenu = include $this->repoPath('resources/lang/ar/menuItemLang.php');
         $this->assertSame('متابعة تشغيل الفروع', $arMenu['franchise_ops_visits']);

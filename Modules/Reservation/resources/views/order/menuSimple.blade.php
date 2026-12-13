@@ -974,6 +974,16 @@
             color: var(--muted-text);
         }
 
+        .category-section {
+            scroll-margin-top: 220px;
+        }
+
+        @media (max-width: 768px) {
+            .category-section {
+                scroll-margin-top: 180px;
+            }
+        }
+
         .category-section.hidden {
             display: none !important;
         }
@@ -2243,7 +2253,7 @@
 
                 <div class="right">
 
-                    <a href="{{ route('set_locale', ['locale' => session('locale') == 'ar' ? 'en' : 'ar']) }}"
+                    <a href="{{ route('set_locale', ['locale' => session('locale') == 'ar' ? 'en' : 'ar', 'redirect' => url()->full()]) }}"
                         class="language-switch">
                         <img src="/assets/media/flags/{{ session('locale') == 'ar' ? 'saudi-arabia.svg' : 'united-states.svg' }}"
                             alt="Language" />
@@ -2393,7 +2403,7 @@
 
                 @foreach ($categories as $category)
                     @if ($category->products->count() > 0)
-                        <div id="category-{{ $category->id }}" class="my-5 px-2 category-section ms-reveal">
+                        <div id="category-{{ $category->id }}" class="my-5 px-2 category-section">
                             <h5 class="fw-bold mb-3"><i class="fa-solid fa-utensils"></i>
                                 {{ app()->currentLocale() == 'ar' ? $category->name_ar : $category->name_en }}
                             </h5>
@@ -2972,10 +2982,48 @@
     <script>
         (function () {
             'use strict';
+            const body = document.body;
+
+            function revealEl(el) {
+                if (!el) return;
+                el.classList.add('ms-visible');
+                el.querySelectorAll('.ms-reveal').forEach((n) => n.classList.add('ms-visible'));
+            }
+
+            function revealHashTarget() {
+                const id = (location.hash || '').replace(/^#/, '');
+                if (!id) return;
+                revealEl(document.getElementById(id));
+            }
+
+            function scrollToCategory(el, smooth) {
+                if (!el) return;
+                revealEl(el);
+                el.scrollIntoView({
+                    behavior: smooth ? 'smooth' : 'auto',
+                    block: 'start',
+                });
+            }
+
+            document.querySelectorAll('a.category-card[href^="#category-"]').forEach((a) => {
+                a.addEventListener('click', function (e) {
+                    const href = this.getAttribute('href') || '';
+                    const el = document.getElementById(href.replace(/^#/, ''));
+                    if (!el) return;
+                    e.preventDefault();
+                    document.querySelectorAll('a.category-card').forEach((c) => c.classList.remove('active'));
+                    this.classList.add('active');
+                    history.replaceState(null, '', href);
+                    scrollToCategory(el, true);
+                });
+            });
+
             if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
                 document.querySelectorAll('.ms-reveal').forEach((el) => el.classList.add('ms-visible'));
                 return;
             }
+
+            body.classList.add('js-reveal-pending');
 
             const revealObserver = new IntersectionObserver(
                 (entries) => {
@@ -2985,17 +3033,37 @@
                         revealObserver.unobserve(entry.target);
                     });
                 },
-                { root: null, rootMargin: '0px 0px -6% 0px', threshold: 0.12 }
+                { root: null, rootMargin: '220px 0px 220px 0px', threshold: 0.01 }
             );
 
             function bindReveal() {
                 document.querySelectorAll('.ms-reveal:not(.ms-visible)').forEach((el) => revealObserver.observe(el));
             }
 
+            function releasePendingReveal() {
+                body.classList.remove('js-reveal-pending');
+            }
+
             bindReveal();
+            revealHashTarget();
+
             document.addEventListener('menuSimple:opened', () => {
-                setTimeout(bindReveal, 120);
+                setTimeout(() => {
+                    bindReveal();
+                    revealHashTarget();
+                    const hashId = (location.hash || '').replace(/^#/, '');
+                    const hashEl = hashId ? document.getElementById(hashId) : null;
+                    if (hashEl) {
+                        scrollToCategory(hashEl, false);
+                    } else {
+                        const first = document.querySelector('.category-section');
+                        revealEl(first);
+                    }
+                }, 80);
+                setTimeout(releasePendingReveal, 1200);
             });
+
+            setTimeout(releasePendingReveal, 2500);
         })();
     </script>
     <script>

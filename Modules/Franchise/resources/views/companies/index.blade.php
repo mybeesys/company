@@ -3,6 +3,7 @@
 
 @section('content')
     <div class="container-fluid py-3">
+        @include('franchise::partials.workspace-nav', ['area' => 'companies'])
         @include('franchise::companies.partials.list')
     </div>
 @endsection

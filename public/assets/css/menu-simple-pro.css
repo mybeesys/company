@@ -380,18 +380,32 @@
     color: var(--brand-accent-light) !important;
 }
 
-/* Scroll reveal */
+/* Scroll reveal — visible by default so sticky/hash/observer misses never hide products.
+   JS adds .js-reveal-pending only while animating in-view cards. */
 .menu-pro .ms-reveal {
-    opacity: 0;
-    transform: translateY(22px);
     transition:
         opacity 0.65s var(--ms-ease-out),
         transform 0.65s var(--ms-ease-out);
 }
 
+.menu-pro.js-reveal-pending .ms-reveal:not(.ms-visible) {
+    opacity: 0;
+    transform: translateY(22px);
+}
+
 .menu-pro .ms-reveal.ms-visible {
     opacity: 1;
     transform: translateY(0);
+}
+
+.menu-pro .category-section {
+    scroll-margin-top: 220px;
+}
+
+@media (max-width: 768px) {
+    .menu-pro .category-section {
+        scroll-margin-top: 180px;
+    }
 }
 
 @keyframes msFadeUp {
@@ -450,7 +464,8 @@
         transition-duration: 0.01ms !important;
     }
 
-    .menu-pro .ms-reveal {
+    .menu-pro .ms-reveal,
+    .menu-pro.js-reveal-pending .ms-reveal:not(.ms-visible) {
         opacity: 1;
         transform: none;
     }

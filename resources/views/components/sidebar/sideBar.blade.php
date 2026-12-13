@@ -79,6 +79,10 @@
                     return true;
                 }
 
+                if (! empty($submenuItem['grantor_only']) && class_exists(\Modules\Franchise\Support\FranchiseDataAccess::class) && \Modules\Franchise\Support\FranchiseDataAccess::isFranchisee()) {
+                    return false;
+                }
+
                 if (! array_key_exists('subMenu', $submenuItem)) {
                     return $hasMenuPermission($submenuItem['permission'] ?? null);
                 }
@@ -118,9 +122,14 @@
                                     @continue
                                 @endif
 
-                                @if (! array_key_exists('permission', $submenuItem) || $hasMenuPermission($submenuItem['permission'] ?? null))
+                                @if (! empty($submenuItem['grantor_only']) && class_exists(\Modules\Franchise\Support\FranchiseDataAccess::class) && \Modules\Franchise\Support\FranchiseDataAccess::isFranchisee())
+                                @elseif (! array_key_exists('permission', $submenuItem) || $hasMenuPermission($submenuItem['permission'] ?? null))
                                     @php
                                         $isPeriodicMenuItem = ($submenuItem['name'] ?? '') === 'periodic';
+                                        $menuBadge = $submenuItem['badge'] ?? null;
+                                        if ($menuBadge === 'pending_approvals' && class_exists(\Modules\Franchise\Support\FranchisePendingApprovals::class)) {
+                                            $menuBadge = \Modules\Franchise\Support\FranchisePendingApprovals::total();
+                                        }
                                     @endphp
                                     @if ($isPeriodicMenuItem && ! $isPeriodicPolicyEnabled)
                                         <div class="menu-item">
@@ -140,7 +149,7 @@
                                             </div>
                                         </div>
                                     @else
-                                        <x-sidebar.menu-item :url="$submenuItem['url']" :name="$submenuItem['name']" />
+                                        <x-sidebar.menu-item :url="$submenuItem['url']" :name="$submenuItem['name']" :badge="$menuBadge ?? null" />
                                     @endif
                                 @endif
                             @else
