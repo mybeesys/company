@@ -47,6 +47,7 @@
 
 @section('content')
 <div class="container-fluid py-3 franchise-branches-page" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
+    @include('franchise::partials.workspace-nav', ['area' => 'branches', 'branchSub' => 'branches'])
     @if (session('success'))
         <div class="alert alert-success mb-5">{{ session('success') }}</div>
     @endif

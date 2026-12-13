@@ -7,6 +7,9 @@
 
 @section('content')
     @php
+        $pendingByFranchise = $pendingByFranchise ?? [];
+        $pendingTotal = (int) ($pendingTotal ?? 0);
+        $canManageMenus = $canManageMenus ?? false;
         $productsData = [];
         foreach ($categories as $cat) {
             if ($cat->subcategories) {
@@ -42,8 +45,15 @@
                                 data-placeholder="{{ __('franchise::lang.select_franchise_company') }}">
                                 <option></option>
                                 @foreach ($franchises as $franchise)
-                                    <option value="{{ $franchise->id }}">
-                                        {{ app()->getLocale() == 'ar' ? $franchise->name_ar : $franchise->name_en }}
+                                    @php
+                                        $pendingFor = (int) ($pendingByFranchise[$franchise->id] ?? 0);
+                                        $franchiseLabel = app()->getLocale() == 'ar' ? $franchise->name_ar : $franchise->name_en;
+                                        if ($pendingFor > 0) {
+                                            $franchiseLabel .= ' ('.trans('franchise::lang.pending_requests_suffix', ['count' => $pendingFor]).')';
+                                        }
+                                    @endphp
+                                    <option value="{{ $franchise->id }}" data-pending="{{ $pendingFor }}">
+                                        {{ $franchiseLabel }}
                                     </option>
                                 @endforeach
                             </select>
@@ -96,7 +106,7 @@
                             <i
                                 class="ki-outline ki-verify fs-4 me-2"></i>{{ app()->getLocale() == 'ar' ? 'طلبات القبول' : 'Approvals' }}
                             <span class="badge badge-circle badge-danger ms-2" id="approval_badge"
-                                style="display:none">0</span>
+                                @if ($pendingTotal < 1) style="display:none" @endif>{{ $pendingTotal }}</span>
                         </a>
                     </li>
                     <li class="nav-item">
@@ -117,6 +127,13 @@
                                 class="ki-outline ki-dna fs-4 me-2"></i>{{ app()->getLocale() == 'ar' ? 'المتغيرات' : 'Attributes' }}
                         </a>
                     </li>
+                    @if ($canManageMenus)
+                    <li class="nav-item">
+                        <a class="nav-link text-active-primary" data-bs-toggle="tab" href="#tab_menus">
+                            <i class="ki-outline ki-tablet-ok fs-4 me-2"></i>{{ __('menuItemLang.custom_menus_mgmt') }}
+                        </a>
+                    </li>
+                    @endif
                 </ul>
             </h3>
         </div>
@@ -323,6 +340,12 @@
                             @endforeach
                         </div>
                     </div>
+
+                    @if ($canManageMenus)
+                    <div class="tab-pane fade" id="tab_menus" role="tabpanel">
+                        @include('franchise::custom_menus.partials.embedded')
+                    </div>
+                    @endif
                 </div>
             </div>
 
@@ -347,10 +370,25 @@
                 if (!id) {
                     $('#global_controls, #overall_progress_container, #main_content_area').hide();
                     $('#empty_state').show();
+                    const total = {{ (int) $pendingTotal }};
+                    if (total > 0) {
+                        $('#approval_badge').text(total).show();
+                    } else {
+                        $('#approval_badge').hide();
+                    }
                     return;
+                }
+                const pendingNow = parseInt($(this).find('option:selected').attr('data-pending') || '0', 10);
+                if (pendingNow > 0) {
+                    $('#approval_badge').text(pendingNow).show();
+                } else {
+                    $('#approval_badge').hide();
                 }
                 loadPermissions(id);
                 loadApprovalRequests(id);
+                if (typeof window.loadEmbeddedMenus === 'function') {
+                    window.loadEmbeddedMenus(id);
+                }
             });
 
             // Deep-link from navbar notification: ?franchise_id=X&tab=approvals
@@ -369,8 +407,9 @@
 
                 $select.val(franchiseId).trigger('change');
 
-                if (tab === 'approvals') {
-                    const tabTrigger = document.querySelector('a[data-bs-toggle="tab"][href="#tab_approvals"]');
+                if (tab === 'approvals' || tab === 'menus') {
+                    const href = tab === 'menus' ? '#tab_menus' : '#tab_approvals';
+                    const tabTrigger = document.querySelector('a[data-bs-toggle="tab"][href="' + href + '"]');
                     if (tabTrigger) {
                         if (window.bootstrap && bootstrap.Tab) {
                             bootstrap.Tab.getOrCreateInstance(tabTrigger).show();
@@ -620,5 +659,126 @@
                 $('.accordion-button').addClass('collapsed').attr('aria-expanded', "false");
             }
         }
+
+        @if ($canManageMenus)
+        (function bindEmbeddedMenus() {
+            let menuData = [];
+            const localeAr = document.documentElement.lang === 'ar';
+
+            window.loadEmbeddedMenus = function(id) {
+                if (!id) {
+                    return;
+                }
+                $('#embedded_menus_empty').addClass('d-none');
+                $('#embedded_menus_container').html('<div class="col-12 text-center py-10"><span class="spinner-border text-primary"></span></div>');
+                $('#embedded_menus_search, #embedded_save_menus').removeClass('d-none');
+                $.get('/franchise/custom-menus/get-data/' + id, function(data) {
+                    menuData = data;
+                    renderEmbeddedMenus(data);
+                });
+            };
+
+            function renderEmbeddedMenus(data) {
+                let html = '';
+                if (!data || data.length === 0) {
+                    html = `<div class="col-12 text-center text-muted py-10">${localeAr ? 'لا توجد قوائم مخصصة' : 'No custom menus found'}</div>`;
+                }
+                (data || []).forEach(function(menu) {
+                    const cardBorder = menu.has_warning ? 'border-warning' : 'border-success';
+                    const checkColor = menu.has_warning ? 'form-check-warning' : 'form-check-success';
+                    const statusBadge = menu.has_warning
+                        ? `<div class="badge badge-light-warning fw-bolder cursor-pointer embedded-show-missing" data-id="${menu.id}"><i class="ki-outline ki-warning text-warning fs-7 me-1"></i>${menu.missing_count} ${localeAr ? 'غير مفعل' : 'Unpermitted'}</div>`
+                        : `<div class="badge badge-light-success fw-bolder">${localeAr ? 'مكتمل' : 'Complete'}</div>`;
+                    html += `<div class="col-xl-4 col-lg-6 mb-5 embedded-menu-card" data-name="${String(menu.name).toLowerCase()}">
+                        <div class="card h-100 border-start border-start-4 ${cardBorder} shadow-sm">
+                            <div class="card-body p-5">
+                                <div class="d-flex flex-stack mb-4">
+                                    <div class="form-check form-check-custom form-check-solid ${checkColor}">
+                                        <input class="form-check-input w-25px h-25px embedded-menu-checkbox" type="checkbox" value="${menu.id}" ${menu.is_active ? 'checked' : ''} id="embedded_menu_${menu.id}">
+                                        <label class="form-check-label fw-bolder fs-5 ms-3 text-gray-800 cursor-pointer" for="embedded_menu_${menu.id}">${menu.name}</label>
+                                    </div>
+                                    ${statusBadge}
+                                </div>
+                                <div class="d-flex flex-stack bg-light rounded p-3">
+                                    <span class="text-muted fw-bold fs-7">${localeAr ? 'إجمالي المنتجات' : 'Total Products'}</span>
+                                    <span class="text-gray-800 fw-bolder fs-6">${menu.total_items}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>`;
+                });
+                $('#embedded_menus_container').html(html);
+            }
+
+            $('#embedded_menu_search').on('keyup', function() {
+                const val = ($(this).val() || '').toLowerCase();
+                $('.embedded-menu-card').each(function() {
+                    $(this).toggle(String($(this).data('name') || '').includes(val));
+                });
+            });
+
+            $(document).on('click', '.embedded-show-missing', function() {
+                const id = $(this).data('id');
+                const menu = menuData.find(m => m.id == id);
+                if (!menu) {
+                    return;
+                }
+                let listHtml = '';
+                (menu.missing_items_names || []).forEach(function(name) {
+                    listHtml += `<li class="list-group-item">${name}</li>`;
+                });
+                $('#embedded_modal_status_area').html(`<div class="notice d-flex bg-light-danger rounded border-danger border border-dashed mb-5 p-4"><div class="fw-semibold text-gray-700">${localeAr ? 'المنتجات التالية سيتم تفعيل صلاحياتها تلقائياً عند حفظ المنيو.' : 'The following products will be automatically permitted upon saving.'}</div></div>`);
+                $('#embedded_missing_list').html(listHtml);
+                $('#embedded_missing_products_modal').modal('show');
+            });
+
+            $('#embedded_save_menus').on('click', function() {
+                const btn = $(this);
+                const selectedMenus = $('.embedded-menu-checkbox:checked').map(function() { return $(this).val(); }).get();
+                let allMissingIds = [];
+                let allMissingNames = [];
+                selectedMenus.forEach(function(menuId) {
+                    const menu = menuData.find(m => String(m.id) === String(menuId));
+                    if (menu && menu.has_warning) {
+                        (menu.missing_items_ids || []).forEach(function(id) {
+                            if (allMissingIds.indexOf(id) === -1) allMissingIds.push(id);
+                        });
+                        (menu.missing_items_names || []).forEach(function(name) {
+                            if (allMissingNames.indexOf(name) === -1) allMissingNames.push(name);
+                        });
+                    }
+                });
+                const submitRequest = function(productIdsToGrant) {
+                    btn.attr('data-kt-indicator', 'on').prop('disabled', true);
+                    $.post(@json(route('franchise.custom_menus.update')), {
+                        _token: @json(csrf_token()),
+                        franchise_id: $('#franchise_select').val(),
+                        menu_ids: selectedMenus,
+                        products_to_grant: productIdsToGrant
+                    }, function(res) {
+                        btn.removeAttr('data-kt-indicator').prop('disabled', false);
+                        Swal.fire({ text: res.message, icon: 'success', confirmButtonText: localeAr ? 'حسناً' : 'OK' })
+                            .then(function() { window.loadEmbeddedMenus($('#franchise_select').val()); });
+                    }).fail(function() {
+                        btn.removeAttr('data-kt-indicator').prop('disabled', false);
+                        Swal.fire('Error', 'Something went wrong', 'error');
+                    });
+                };
+                if (allMissingIds.length > 0) {
+                    Swal.fire({
+                        title: localeAr ? 'تأكيد منح الصلاحيات' : 'Confirm Granting Permissions',
+                        html: (localeAr ? 'هذه القوائم تحتوي على منتجات غير مفعلة للفرنشايز. هل توافق على منح صلاحية بيعها تلقائياً؟' : 'These menus contain products without franchise permission. Do you agree to grant them automatically?'),
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonText: localeAr ? 'نعم، حفظ ومنح' : 'Yes, Save & Grant'
+                    }).then(function(result) {
+                        if (result.isConfirmed) submitRequest(allMissingIds);
+                    });
+                } else {
+                    submitRequest([]);
+                }
+            });
+        })();
+        @endif
     </script>
 @endsection

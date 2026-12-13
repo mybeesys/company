@@ -40,6 +40,7 @@ class FranchiseCompanyController extends Controller
 
             $query = FranchiseCompanies::query();
             FranchiseDataAccess::constrainCompanyColumn($query, 'id');
+            $pendingByCompany = \Modules\Franchise\Support\FranchisePendingApprovals::countsByFranchise();
 
             if ($request->view_type == 'new_no_contract') {
                 $query->doesntHave('contracts');
@@ -56,7 +57,7 @@ class FranchiseCompanyController extends Controller
             }
 
             return Datatables::of($query)
-                ->addColumn('actions', function ($row) {
+                ->addColumn('actions', function ($row) use ($pendingByCompany) {
                     $actions = '<a href="#" class="btn btn-sm btn-light btn-flex btn-center btn-active-light-primary" data-kt-menu-trigger="click" data-kt-menu-placement="bottom-end">'
                         .__('franchise::lang.actions').
                         '<i class="ki-outline ki-down fs-5 ms-1"></i></a>';
@@ -85,17 +86,19 @@ class FranchiseCompanyController extends Controller
                     </a>
                 </div>';
                     }
-                    if (FranchiseAccess::can(FranchisePermissions::for('Products', 'show'))) {
+                    if (! FranchiseDataAccess::isFranchisee() && FranchiseAccess::can(FranchisePermissions::for('Products', 'show'))) {
+                        $pendingCount = (int) ($pendingByCompany[$row->id] ?? 0);
+                        $pendingBadge = $pendingCount > 0
+                            ? ' <span class="badge badge-circle badge-danger ms-2">'.($pendingCount > 99 ? '99+' : $pendingCount).'</span>'
+                            : '';
                         $jumpLinks[] = '<div class="menu-item px-3">
-                    <a href="'.e(route('franchise.products.index', ['franchise_id' => $row->id])).'" class="menu-link px-3">
-                        <i class="ki-outline ki-abstract-26 fs-4 me-2"></i> '.__('franchise::lang.goto_company_products').'
+                    <a href="'.e(route('franchise.products.index', ['franchise_id' => $row->id, 'tab' => 'approvals'])).'" class="menu-link px-3 d-flex align-items-center">
+                        <i class="ki-outline ki-verify fs-4 me-2"></i> '.__('franchise::lang.goto_company_requests').$pendingBadge.'
                     </a>
                 </div>';
-                    }
-                    if (FranchiseAccess::can(FranchisePermissions::for('Menus', 'show'))) {
                         $jumpLinks[] = '<div class="menu-item px-3">
-                    <a href="'.e(route('franchise.franchise.custom_menus.index', ['franchise_id' => $row->id])).'" class="menu-link px-3">
-                        <i class="ki-outline ki-tablet-ok fs-4 me-2"></i> '.__('franchise::lang.goto_company_menus').'
+                    <a href="'.e(route('franchise.products.index', ['franchise_id' => $row->id])).'" class="menu-link px-3">
+                        <i class="ki-outline ki-abstract-26 fs-4 me-2"></i> '.__('franchise::lang.goto_company_catalog').'
                     </a>
                 </div>';
                     }

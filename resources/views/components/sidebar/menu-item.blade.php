@@ -1,4 +1,4 @@
-@props(['url', 'name'])
+@props(['url', 'name', 'badge' => null])
 @php
     $menuLabelKey = 'menuItemLang.' . $name;
     $menuLabelFallbackKey = 'lang.' . $name;
@@ -26,5 +26,8 @@
             <span class="bullet bullet-dot"></span>
         </span>
         <span class="menu-title fs-7" aria-hidden="true">{{ $menuLabel }}</span>
+        @if (is_numeric($badge) && (int) $badge > 0)
+            <span class="badge badge-circle badge-danger ms-auto" style="min-width:1.15rem">{{ (int) $badge > 99 ? '99+' : (int) $badge }}</span>
+        @endif
     </a>
 </div>

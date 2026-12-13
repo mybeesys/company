@@ -18,6 +18,12 @@ Route::middleware([
 
         $target = url('/');
         $redirect = request()->query('redirect');
+        if (! is_string($redirect) || $redirect === '') {
+            $referer = request()->headers->get('referer');
+            if (is_string($referer) && $referer !== '') {
+                $redirect = $referer;
+            }
+        }
         if (is_string($redirect) && $redirect !== '') {
             $parts = parse_url($redirect);
             $host = $parts['host'] ?? null;

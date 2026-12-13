@@ -38,6 +38,10 @@
 
 @section('content')
 <div class="container-fluid py-3 fv-page franchise-select2-scope" dir="{{ $isRtl ? 'rtl' : 'ltr' }}">
+    @include('franchise::partials.workspace-nav', [
+        'area' => 'branches',
+        'branchSub' => (($visitKind ?? '') === 'ops') ? 'ops' : 'visits',
+    ])
     @if (session('success')) <div class="alert alert-success mb-5">{{ session('success') }}</div> @endif
     @if (session('error')) <div class="alert alert-danger mb-5">{{ session('error') }}</div> @endif
 

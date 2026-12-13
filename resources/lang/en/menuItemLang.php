@@ -33,6 +33,7 @@ return [
     'franchise_ops_visits' => 'Branch operations follow-up',
     'franchise_product_mgmt' => 'Product management',
     'custom_menus_mgmt' => 'Menu permissions',
+    'franchisee_requests' => 'Franchisee requests',
     'franchise_com' => 'Franchise companies',
 
     'accounting_dashboard' => 'Accounting Dashboard',

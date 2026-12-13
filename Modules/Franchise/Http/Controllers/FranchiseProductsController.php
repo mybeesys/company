@@ -10,7 +10,10 @@ use Modules\Franchise\Services\FranchiseAuditLogger;
 use Modules\Franchise\Services\FranchiseIdempotency;
 use Modules\Franchise\Services\FranchisePermissionSyncService;
 use Modules\Franchise\Support\FranchiseAuditEvents;
+use Modules\Franchise\Support\FranchiseAccess;
 use Modules\Franchise\Support\FranchiseDataAccess;
+use Modules\Franchise\Support\FranchisePendingApprovals;
+use Modules\Franchise\Support\FranchisePermissions;
 use Modules\Product\Models\AttributeClass;
 use Modules\Product\Models\Category;
 use Modules\Product\Models\ModifierClass;
@@ -44,7 +47,20 @@ class FranchiseProductsController extends Controller
             $q->where('active', 1)->whereNull('franchise_id');
         }])->where('active', 1)->whereNull('franchise_id')->get();
 
-        return view('franchise::products.manage', compact('franchises', 'categories', 'ingredients', 'modifierClasses', 'attributeClasses'));
+        $pendingByFranchise = FranchisePendingApprovals::countsByFranchise();
+        $pendingTotal = FranchisePendingApprovals::total();
+        $canManageMenus = FranchiseAccess::can(FranchisePermissions::for('Menus', 'show'));
+
+        return view('franchise::products.manage', compact(
+            'franchises',
+            'categories',
+            'ingredients',
+            'modifierClasses',
+            'attributeClasses',
+            'pendingByFranchise',
+            'pendingTotal',
+            'canManageMenus',
+        ));
     }
 
     public function getFranchiseProducts($id)

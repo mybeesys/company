@@ -38,29 +38,11 @@ return [
                 'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Companies', 'show'),
             ],
             [
-                'name' => 'branches_mgmt',
-                'url' => 'franchise/branches',
-                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Branches', 'show'),
-            ],
-            [
-                'name' => 'franchise_visits',
-                'url' => 'franchise/visits',
-                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Visits', 'show'),
-            ],
-            [
-                'name' => 'franchise_ops_visits',
-                'url' => 'franchise/ops-visits',
-                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('OpsVisits', 'show'),
-            ],
-            [
-                'name' => 'franchise_product_mgmt',
-                'url' => 'franchise/products-management',
+                'name' => 'franchisee_requests',
+                'url' => 'franchise/products-management?tab=approvals',
                 'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Products', 'show'),
-            ],
-            [
-                'name' => 'custom_menus_mgmt',
-                'url' => 'franchise/custom-menus',
-                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Menus', 'show'),
+                'grantor_only' => true,
+                'badge' => 'pending_approvals',
             ],
             [
                 'name' => 'franchise_supply_and_fees',
