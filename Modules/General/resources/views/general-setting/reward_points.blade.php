@@ -1,5 +1,4 @@
-<div class="tab-pane fade show" id="reward_points_tab" role="tabpanel">
-    <div class="container">
+<div class="container">
         <form id="update-reward-points" method="POST" action="{{ route('update-reward-points') }}">
             @csrf
 
@@ -98,4 +97,10 @@
             @enddashboardcan
         </form>
     </div>
-</div>
+<script>
+    $(function() {
+        $('input[name="enable_rp"]').on('change', function() {
+            $('#rp_settings').css('display', this.checked ? 'flex' : 'none');
+        });
+    });
+</script>

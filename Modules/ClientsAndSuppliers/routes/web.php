@@ -48,7 +48,8 @@ Route::middleware([
         Route::get('client-update-status/{id}', [ClientsAndSuppliersController::class, 'updateStatus'])->name('client-update-status');
         Route::get('client-destroy/{id}', [ClientsAndSuppliersController::class, 'destroy'])->name('client-destroy');
 
-        Route::get('client-supplier-setting', [ClientSupplierSettingController::class, 'index']);
+        Route::get('client-supplier-setting', [ClientSupplierSettingController::class, 'index'])
+            ->name('client-supplier-setting');
         Route::post('store-loyalty-point-settings', [ClientSupplierSettingController::class, 'storeLoyaltyPointsSettings'])->name('store-loyalty-point-settings');
     });
 

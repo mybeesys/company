@@ -354,19 +354,6 @@ return [
     // ],
 
     [
-        'name' => 'clients_suppliers_module',
-        'url' => '/',
-        'icon' => 'fas fa-users',
-        'permission' => 'sales.Customers.show',
-        'subMenu' => [
-            [
-                'name' => 'clients_suppliers_settings',
-                'url' => 'client-supplier-setting',
-                'permission' => 'sales.Customers.show',
-            ],
-        ],
-    ],
-    [
 
         'name' => 'employees_management_module',
         'url' => '',
