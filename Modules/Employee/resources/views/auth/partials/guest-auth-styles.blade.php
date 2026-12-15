@@ -49,10 +49,12 @@
         position: relative;
         z-index: 1;
         min-height: 100vh;
+        min-height: 100dvh;
         display: flex;
         align-items: center;
         justify-content: center;
-        padding: clamp(1rem, 3vw, 2.5rem);
+        padding: clamp(0.75rem, 2.2vh, 1.35rem) clamp(1rem, 3vw, 2rem);
+        box-sizing: border-box;
     }
 
     .login-auth-card {
@@ -74,13 +76,13 @@
     }
 
     .login-auth-card--solo .login-auth-logo img {
-        width: 200px;
-        max-width: 72vw;
-        max-height: 120px;
+        width: auto;
+        height: 92px;
+        max-height: 92px;
     }
 
     .login-auth-panel {
-        padding: clamp(1.75rem, 4vw, 2.75rem) clamp(1.5rem, 3vw, 2.5rem);
+        padding: clamp(1.25rem, 2.8vh, 1.85rem) clamp(1.35rem, 2.6vw, 2.25rem);
     }
 
     .login-auth-panel--solo {
@@ -114,11 +116,17 @@
         }
     }
 
+    .login-auth-logo {
+        display: block;
+        line-height: 0;
+        margin-bottom: 1rem;
+    }
+
     .login-auth-logo img {
-        width: 369px;
-        max-width: min(369px, 88vw);
-        height: auto;
-        max-height: min(400px, 42vh);
+        width: auto;
+        height: 142px;
+        max-width: min(240px, 72vw);
+        max-height: 142px;
         object-fit: contain;
     }
 
@@ -126,7 +134,7 @@
         display: inline-flex;
         align-items: center;
         gap: 0.35rem;
-        margin-top: 1rem;
+        margin-top: 0.95rem;
         padding: 0.35rem 0.9rem;
         border-radius: 999px;
         font-size: 0.88rem;
@@ -146,12 +154,12 @@
         font-weight: 800;
         letter-spacing: -0.03em;
         line-height: 1.25;
-        margin: 1.25rem 0 0;
+        margin: 1.3rem 0 0;
         color: var(--login-text);
     }
 
     .login-auth-sub {
-        margin: 0.65rem 0 0;
+        margin: 0.5rem 0 0;
         font-size: 0.95rem;
         color: var(--login-muted);
         line-height: 1.6;
@@ -159,8 +167,8 @@
     }
 
     .login-auth-aside-footer {
-        margin-top: auto;
-        padding-top: 2rem;
+        margin-top: 1.5rem;
+        padding-top: 0;
         width: 100%;
         max-width: 22rem;
         display: flex;
@@ -185,11 +193,15 @@
         justify-content: center;
     }
 
+    .login-auth-page .mb-6 {
+        margin-bottom: 1.15rem !important;
+    }
+
     .login-auth-divider {
         display: flex;
         align-items: center;
         gap: 0.65rem;
-        margin: 0 0 1.35rem;
+        margin: 0 0 1.15rem;
         color: var(--login-muted);
         font-size: 0.78rem;
         font-weight: 600;
@@ -294,7 +306,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 0.75rem;
-        margin: 1.15rem 0 1.35rem;
+        margin: 1.15rem 0 1.15rem;
     }
 
     .login-auth-notice {
@@ -399,6 +411,31 @@
         padding-inline-start: 0.35rem;
     }
 
+    .login-auth-page a.login-auth-field-link,
+    .login-auth-page a.login-auth-field-link:hover,
+    .login-auth-page a.login-auth-field-link:focus,
+    .login-auth-page a.login-auth-field-link:active {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.28rem;
+        flex: none;
+        color: #a78414;
+        font-family: "Cairo", sans-serif;
+        font-size: 0.8rem;
+        font-weight: 500;
+        line-height: 1.2;
+        letter-spacing: 0;
+        white-space: nowrap;
+        text-decoration: none;
+    }
+
+    .login-auth-page a.login-auth-field-link:hover,
+    .login-auth-page a.login-auth-field-link:focus-visible {
+        color: #ebb81e;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+    }
+
     .login-auth-submit {
         border-radius: 0.75rem;
         font-weight: 700;
@@ -425,4 +462,90 @@
     .login-auth-card .alert {
         border-radius: 0.75rem;
     }
+
+    .login-product {
+        display: inline-flex;
+        direction: ltr;
+        align-items: center;
+        gap: 0.12rem;
+        margin-top: 0;
+        padding: 0.2rem;
+        border-radius: 999px;
+        background: #fff;
+        border: 1px solid #efe8d6;
+        box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04);
+    }
+
+    .login-product__item {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.32rem;
+        min-height: 2rem;
+        padding: 0.28rem 0.9rem;
+        border-radius: 999px;
+        color: #78716c;
+        background: transparent;
+        font-family: "Cairo", sans-serif;
+        font-size: 0.82rem;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 0;
+        white-space: nowrap;
+    }
+
+    .login-auth-page a.login-product__item,
+    .login-auth-page a.login-product__item:hover,
+    .login-auth-page a.login-product__item:focus,
+    .login-auth-page a.login-product__item:active {
+        color: #78716c;
+        background: transparent;
+        text-decoration: none;
+    }
+
+    .login-auth-page a.login-product__item:hover,
+    .login-auth-page a.login-product__item:focus-visible {
+        color: #6a5014;
+        background: rgba(235, 184, 30, 0.16);
+    }
+
+    .login-auth-page a.login-product__item:focus-visible {
+        outline: 2px solid #ebb81e;
+        outline-offset: 2px;
+    }
+
+    .login-product__item.is-current {
+        background: #ebb81e;
+        color: #1c1917;
+        box-shadow: inset 0 0 0 1px rgba(180, 130, 10, 0.08);
+    }
+
+    .login-product__icon {
+        width: 0.78rem;
+        height: 0.78rem;
+        display: block;
+        flex: none;
+    }
+
+    [data-bs-theme="dark"] .login-product {
+        background: rgba(15, 23, 42, 0.45);
+        border-color: rgba(235, 184, 30, 0.28);
+    }
+
+    [data-bs-theme="dark"] .login-auth-page a.login-product__item,
+    [data-bs-theme="dark"] .login-auth-page a.login-product__item:focus {
+        color: #d6d3d1;
+    }
+
+    [data-bs-theme="dark"] .login-auth-page a.login-product__item:hover,
+    [data-bs-theme="dark"] .login-auth-page a.login-product__item:focus-visible {
+        color: #ffe7a3;
+        background: rgba(235, 184, 30, 0.16);
+    }
+
+    [data-bs-theme="dark"] .login-product__item.is-current {
+        background: #ebb81e;
+        color: #1c1917;
+    }
+
 </style>

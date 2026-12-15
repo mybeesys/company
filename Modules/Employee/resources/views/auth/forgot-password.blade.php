@@ -44,10 +44,11 @@
         <div class="login-auth-card">
             <div class="row g-0 align-items-stretch">
                 <div class="col-12 col-lg-6 login-auth-panel login-auth-panel--brand">
-                    <a href="{{ url('/') }}" class="login-auth-logo text-decoration-none d-inline-block mb-2"
+                    <a href="{{ url('/') }}" class="login-auth-logo text-decoration-none d-inline-block"
                         aria-label="{{ brand_short_name() }}">
                         <img src="{{ asset('assets/media/logos/1-11.png') }}" alt="" />
                     </a>
+                    @include('employee::auth.partials.product-switch')
                     @if (tenant('id'))
                         @php
                             try {
