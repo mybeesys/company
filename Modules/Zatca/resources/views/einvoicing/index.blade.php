@@ -6,6 +6,26 @@
 @include('zatca::partials.ui-styles')
 @endsection
 
+@php
+    $autoOpenCertificateVatModal = false;
+    $certificateVatFormatter = app(\Modules\Zatca\Services\ZatcaResponseFormatter::class);
+    foreach ((session('sync_feedback')['items'] ?? []) as $feedbackItem) {
+        if (! empty($feedbackItem['ok'])) {
+            continue;
+        }
+        foreach (($feedbackItem['errors'] ?? []) as $feedbackError) {
+            if ($certificateVatFormatter->isCertificateVatMismatch($feedbackError['message'] ?? '')) {
+                $autoOpenCertificateVatModal = true;
+                break 2;
+            }
+        }
+        if ($certificateVatFormatter->isCertificateVatMismatch($feedbackItem['summary'] ?? '')) {
+            $autoOpenCertificateVatModal = true;
+            break;
+        }
+    }
+@endphp
+
 @section('content')
 @php
     $activeTab = $activeTab ?? 'send';
@@ -73,6 +93,7 @@
 @endsection
 
 @section('script')
+@include('zatca::partials.certificate-vat-modal', ['autoOpenCertificateVatModal' => $autoOpenCertificateVatModal ?? false])
 <script>
 (function () {
     const select2Options = {

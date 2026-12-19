@@ -67,6 +67,7 @@
             <div class="card-body">
                 <form method="GET" action="{{ route('journal-report') }}" id="jr-filter-form">
                     <div class="row g-3">
+                        @include('accounting::reports.partials.franchise-book-filter')
                         <div class="col-md-3">
                             <label class="form-label">{{ __('accounting::lang.from_date') }}</label>
                             <input type="date" name="start_date" class="form-control form-control-sm"

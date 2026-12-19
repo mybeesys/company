@@ -146,6 +146,7 @@
         pagination: @json(__('franchise::lang.supply_pagination')),
         billingNone: @json(__('franchise::lang.supply_billing_none')),
         billingDraft: @json(__('franchise::lang.supply_billing_draft_pending')),
+        billingPosted: @json(__('franchise::lang.supply_billing_posted')),
         locale: @json(app()->getLocale() === 'ar' ? 'ar' : 'en'),
         status: {
             draft: @json(__('franchise::lang.supply_status_draft')),
@@ -187,6 +188,7 @@
     function billingLabel(v) {
         if (!v || v === 'none') return I18N.billingNone;
         if (v === 'draft_pending') return I18N.billingDraft;
+        if (v === 'posted') return I18N.billingPosted;
         return v;
     }
     function companyName(c) {

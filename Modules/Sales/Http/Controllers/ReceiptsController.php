@@ -68,7 +68,7 @@ class ReceiptsController extends Controller
         $duplicateDefaults = TransactionPayments::formDefaultsFromPaymentForDuplicate(
             (int) $request->query('from_payment', 0),
             false
-        );
+        ) ?? TransactionPayments::formDefaultsFromInvoiceQuery($request, false);
 
         return view('sales::receipts.create', compact('clients', 'cost_centers', 'supplier', 'accounts', 'countries', 'duplicateDefaults'));
     }
@@ -245,7 +245,7 @@ class ReceiptsController extends Controller
 
         $transactions = Transaction::where('contact_id', $clientId)
             ->where('payment_status', '<>', 'paid')
-            ->where('status', 'approved')
+            ->whereIn('status', Transaction::finalizedStatuses())
             ->whereIn('type', $types)
             ->orderBy('transaction_date')
             ->get();
@@ -471,7 +471,7 @@ class ReceiptsController extends Controller
         $query = Transaction::query()
             ->where('contact_id', $contact->id)
             ->whereIn('type', $allowedTypes)
-            ->where('status', 'approved')
+            ->whereIn('status', Transaction::finalizedStatuses())
             ->where('payment_status', '<>', 'paid');
 
         if ($allocationOption === 'specified_invoices') {

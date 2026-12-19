@@ -70,6 +70,7 @@
     <form method="GET" action="{{ route('customers-suppliers-statement') }}" class="css-filters-card no-print" id="cssFilters">
         <input type="hidden" name="id" value="{{ $contact_id }}">
         <div class="row g-3 align-items-end">
+            @include('accounting::reports.partials.franchise-book-filter')
             <div class="col-md-6 col-lg-3">
                 <label class="form-label small" for="contact_filter">@lang('accounting::lang.cs')</label>
                 <select name="id" id="contact_filter" class="form-select form-select-sm select-2">

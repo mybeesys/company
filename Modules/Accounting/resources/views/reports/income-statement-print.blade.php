@@ -59,6 +59,7 @@
         <h1>{{ $company->name ?? '' }}</h1>
         <div style="font-size:13px;font-weight:700;">{{ __('accounting::lang.income_list') }}</div>
         <div class="muted">{{ __('accounting::lang.income_statement_period', ['from' => $start_date, 'to' => $end_date]) }}</div>
+        @include('accounting::reports.partials.franchise-book-banner')
     </div>
 
     <div class="summary-box">

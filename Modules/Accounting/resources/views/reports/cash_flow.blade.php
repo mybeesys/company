@@ -64,6 +64,7 @@
 
     <form method="GET" action="{{ route('cash-flow') }}" class="cf-filters-card no-print" id="cashFlowFilters">
         <div class="row g-3 align-items-end">
+            @include('accounting::reports.partials.franchise-book-filter')
             <div class="col-md-6 col-lg-2">
                 <label class="form-label small" for="start_date">@lang('accounting::lang.from_date')</label>
                 <input type="date" name="start_date" id="start_date" class="form-control form-control-sm" value="{{ $startDate }}">

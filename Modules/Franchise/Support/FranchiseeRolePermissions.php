@@ -36,6 +36,7 @@ final class FranchiseeRolePermissions
             'Franchise Companies.OpsVisits.create',
             'Franchise Companies.OpsVisits.update',
             'Franchise Companies.OpsVisits.delete',
+            'Franchise Companies.Reports.',
         ];
     }
 

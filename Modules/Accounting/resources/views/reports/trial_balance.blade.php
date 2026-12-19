@@ -57,6 +57,7 @@
                     @endforeach
                 </select>
             </div>
+            @include('accounting::reports.partials.franchise-book-filter')
             <div class="col-md-6 col-lg-2">
                 <label class="form-label small" for="with_zero_balances">@lang('accounting::lang.balance')</label>
                 <select id="with_zero_balances" class="form-select form-select-sm">
@@ -384,6 +385,8 @@
             params.append('with_zero_balances', $('#with_zero_balances').val() ?? '0');
             ($('#choose_accounts_select').val() || []).forEach(v => params.append('choose_accounts_select[]', v));
             ($('#choose_cost_center_select').val() || []).forEach(v => params.append('choose_cost_center_select[]', v));
+            const franchiseBook = $('#franchise_book').val();
+            if (franchiseBook) params.append('franchise_book', franchiseBook);
             return params.toString();
         }
 
@@ -397,6 +400,8 @@
             const lvl = $('#level_filter').val();
             if (lvl !== undefined && lvl !== null && lvl !== '') d.level_filter = lvl;
             d.with_zero_balances = $('#with_zero_balances').val() ?? '0';
+            const franchiseBook = $('#franchise_book').val();
+            if (franchiseBook) d.franchise_book = franchiseBook;
             const accountTypes = $('#choose_accounts_select').val();
             if (accountTypes && accountTypes.length) {
                 d.choose_accounts_select = accountTypes;

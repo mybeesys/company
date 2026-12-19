@@ -93,18 +93,28 @@ class FranchiseSupplyBillingIntegrationTest extends TestCase
 
         $serviceSrc = file_get_contents(dirname(__DIR__, 2).'/Modules/Franchise/Services/FranchiseSupplyBillingDraftService.php');
         $this->assertStringContainsString("TransactionPurpose::FRANCHISE_SUPPLY", $serviceSrc);
-        $this->assertStringContainsString("'status' => 'draft'", $serviceSrc);
+        $this->assertStringContainsString("'status' => 'final'", $serviceSrc);
         $this->assertStringContainsString('TransactionSellLine::create', $serviceSrc);
         $this->assertStringContainsString('TransactionePurchasesLine::create', $serviceSrc);
         $this->assertStringContainsString('lockForUpdate', $serviceSrc);
         $this->assertStringContainsString('supply_billing_invoice_note', $serviceSrc);
         $this->assertStringContainsString('supply_billing_invoice_notice', $serviceSrc);
         $this->assertStringNotContainsString("'Franchise supply '", $serviceSrc);
-        $this->assertStringNotContainsString('accounts_route', $serviceSrc);
-        $this->assertStringNotContainsString('PurchaseJournalPoster', $serviceSrc);
+        $this->assertStringContainsString('accounts_route', $serviceSrc);
+        $this->assertStringContainsString('PurchaseJournalPoster', $serviceSrc);
         $this->assertStringNotContainsString('createOrUpdatePaymentLines', $serviceSrc);
+        $this->assertStringContainsString("accounts_route(\$paymentStub, \$sell, 0, 0, \$request)", $serviceSrc);
+        $this->assertStringContainsString("'invoice_type' => 'due'", $serviceSrc);
+        $this->assertStringContainsString("'payment_status' => 'due'", $serviceSrc);
+        $this->assertStringContainsString('InventoryCostingService', $serviceSrc);
+        $this->assertStringContainsString('ZatcaAutoSyncService', $serviceSrc);
+        $this->assertStringContainsString('assertReadyToPost', $serviceSrc);
+        $this->assertStringContainsString('ContactAccountProvisioner', $serviceSrc);
+        $this->assertStringContainsString('ensurePartyLedger', $serviceSrc);
+        $this->assertStringNotContainsString('_approve_additional_notes', $serviceSrc);
 
         $orderSrc = file_get_contents(dirname(__DIR__, 2).'/Modules/Franchise/Services/FranchiseSupplyOrderService.php');
+        $this->assertStringContainsString('use ($order, $approvals, $actor, $settings, $before, $billing)', $orderSrc);
         $this->assertStringContainsString('syncBillingDraftsOutsideTransaction', $orderSrc);
         $this->assertStringContainsString('FranchiseSupplyBillingDraftService', $orderSrc);
         $this->assertStringContainsString('FranchisePartyGuard', $orderSrc);
@@ -135,6 +145,7 @@ class FranchiseSupplyBillingIntegrationTest extends TestCase
     public function test_audit_events_cover_billing_lifecycle(): void
     {
         $this->assertSame('billing_draft_linked', FranchiseAuditEvents::BILLING_DRAFT_LINKED);
+        $this->assertSame('billing_posted', FranchiseAuditEvents::BILLING_POSTED);
         $this->assertSame('billing_blocked', FranchiseAuditEvents::BILLING_BLOCKED);
     }
 
@@ -157,6 +168,24 @@ class FranchiseSupplyBillingIntegrationTest extends TestCase
             'supply_billing_purchase_draft',
             'supply_billing_not_linked',
             'supply_billing_document_id',
+            'supply_billing_posted',
+            'supply_invoice_type_required',
+            'supply_grantor_account_required',
+            'supply_franchisee_account_required',
+            'supply_grantor_collection_account',
+            'supply_franchisee_cash_account',
+            'supply_franchisee_cash_account_required',
+            'supply_franchisee_due_account_required',
+            'supply_paid_exceeds_total',
+            'supply_billing_credit_notice',
+            'supply_settlement_title',
+            'supply_settlement_hint',
+            'supply_collect_customer_receipt',
+            'supply_pay_supplier_voucher',
+            'supply_collect_receipt_voucher',
+            'supply_pay_payment_voucher',
+            'supply_open_customer_receipts',
+            'supply_open_supplier_vouchers',
         ] as $key) {
             $this->assertArrayHasKey($key, $en);
             $this->assertArrayHasKey($key, $ar);
@@ -172,6 +201,60 @@ class FranchiseSupplyBillingIntegrationTest extends TestCase
         $src = file_get_contents($path);
         $this->assertStringContainsString('billing_purchase_document_type', $src);
         $this->assertStringContainsString('billing_purchase_document_id', $src);
+    }
+
+    public function test_migration_adds_collection_account_columns(): void
+    {
+        $path = dirname(__DIR__, 2).'/Modules/Franchise/database/migrations/tenant/2026_12_19_120000_add_supply_billing_accounts_to_franchise_supply_orders.php';
+        $this->assertFileExists($path);
+        $src = file_get_contents($path);
+        $this->assertStringContainsString('invoice_type', $src);
+        $this->assertStringContainsString('grantor_collection_account_id', $src);
+        $this->assertStringContainsString('franchisee_purchase_account_id', $src);
+    }
+
+    public function test_controller_posts_credit_invoices_and_exposes_settlement_paths(): void
+    {
+        $controllerSrc = file_get_contents(dirname(__DIR__, 2).'/Modules/Franchise/Http/Controllers/FranchiseSupplyOrderController.php');
+        $this->assertStringNotContainsString("'invoice_type' => 'required|in:cash,due,credit'", $controllerSrc);
+        $this->assertStringContainsString("'invoice_type' => 'due'", $controllerSrc);
+        $this->assertStringContainsString('opsForGrantorUi', $controllerSrc);
+        $createSrc = file_get_contents(dirname(__DIR__, 2).'/Modules/Franchise/resources/views/supply/create.blade.php');
+        $this->assertStringNotContainsString('create-cash-account', $createSrc);
+        $this->assertStringNotContainsString('create-due-account', $createSrc);
+        $this->assertStringContainsString('supply_billing_credit_notice', $createSrc);
+        $this->assertStringContainsString('x-form.field-hint', $createSrc);
+        $showSrc = file_get_contents(dirname(__DIR__, 2).'/Modules/Franchise/resources/views/supply/show.blade.php');
+        $this->assertStringContainsString('x-form.field-hint', $showSrc);
+        $this->assertStringNotContainsString('action-paid-amount', $showSrc);
+        $this->assertStringNotContainsString('action-invoice-type', $showSrc);
+        $this->assertStringContainsString('supply-approve-notes', $showSrc);
+        $this->assertStringContainsString('supply-approve-attachments', $showSrc);
+        $this->assertStringContainsString('supply-settlement-panel', $showSrc);
+        $this->assertStringContainsString('supply_collect_customer_receipt', $showSrc);
+        $this->assertStringContainsString('supply_pay_supplier_voucher', $showSrc);
+        $this->assertStringContainsString('supply_collect_receipt_voucher', $showSrc);
+        $this->assertStringContainsString('supply_pay_payment_voucher', $showSrc);
+        $this->assertStringContainsString('fs-zatca-notice', $showSrc);
+        $this->assertStringContainsString('dz-message needsclick', $showSrc);
+        $this->assertStringContainsString('ki-file-up', $showSrc);
+        $this->assertStringContainsString('supply-approve-dropzone', $showSrc);
+
+        $orderSrc = file_get_contents(dirname(__DIR__, 2).'/Modules/Franchise/Services/FranchiseSupplyOrderService.php');
+        $this->assertStringContainsString('settlementPayload', $orderSrc);
+        $this->assertStringContainsString("create-receipts", $orderSrc);
+        $this->assertStringContainsString("create-suppliers-receipts", $orderSrc);
+        $this->assertStringContainsString("'invoice_type' => 'due'", file_get_contents(dirname(__DIR__, 2).'/Modules/Franchise/Http/Controllers/FranchiseSupplyOrderController.php'));
+
+        $receiptsSrc = file_get_contents(dirname(__DIR__, 2).'/Modules/Sales/Http/Controllers/ReceiptsController.php');
+        $this->assertStringContainsString('formDefaultsFromInvoiceQuery', $receiptsSrc);
+        $this->assertStringContainsString('Transaction::finalizedStatuses()', $receiptsSrc);
+        $supplierSrc = file_get_contents(dirname(__DIR__, 2).'/Modules/Purchases/Http/Controllers/SuppliersReceiptsController.php');
+        $this->assertStringContainsString('formDefaultsFromInvoiceQuery', $supplierSrc);
+        $receiptVoucherSrc = file_get_contents(dirname(__DIR__, 2).'/Modules/Accounting/resources/views/receipt-vouchers/index.blade.php');
+        $this->assertStringContainsString('prefillReceiptVoucherFromQuery', $receiptVoucherSrc);
+        $paymentVoucherSrc = file_get_contents(dirname(__DIR__, 2).'/Modules/Accounting/resources/views/payment-vouchers/index.blade.php');
+        $this->assertStringContainsString('prefillPaymentVoucherFromQuery', $paymentVoucherSrc);
     }
 
     /**

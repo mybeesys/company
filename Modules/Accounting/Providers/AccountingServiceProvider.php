@@ -3,7 +3,9 @@
 namespace Modules\Accounting\Providers;
 
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Modules\Accounting\Support\AccountingFranchiseBookScope;
 use Nwidart\Modules\Traits\PathNamespace;
 
 class AccountingServiceProvider extends ServiceProvider
@@ -28,6 +30,15 @@ class AccountingServiceProvider extends ServiceProvider
         $this->registerConfig();
         $this->registerViews();
         $this->loadMigrationsFrom(module_path($this->name, 'database/migrations'));
+        View::composer([
+            'accounting::reports.*',
+            'accounting::treeOfAccounts.ledger',
+            'accounting::treeOfAccounts.print-ledger',
+        ], function ($view) {
+            if (! isset($view->getData()['franchiseBook'])) {
+                $view->with('franchiseBook', AccountingFranchiseBookScope::viewState());
+            }
+        });
     }
 
     /**

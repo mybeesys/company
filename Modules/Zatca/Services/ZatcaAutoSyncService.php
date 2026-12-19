@@ -3,6 +3,9 @@
 namespace Modules\Zatca\Services;
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Modules\Establishment\Models\Establishment;
+use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Transaction;
 use Modules\Zatca\Jobs\SyncSellInvoiceToZatcaJob;
 use Modules\Zatca\Models\ZatcaInvoiceSync;
@@ -21,7 +24,8 @@ class ZatcaAutoSyncService
     public function queueIfInstant(int $transactionId): void
     {
         try {
-            $setting = ZatcaSetting::current();
+            $transaction = Transaction::query()->find($transactionId);
+            $setting = ZatcaSetting::forTransaction($transaction);
             if ((string) $setting->auto_sync_mode !== 'instant' || ! $setting->isConfigured()) {
                 return;
             }
@@ -45,11 +49,6 @@ class ZatcaAutoSyncService
     public function syncTransaction(int $transactionId): void
     {
         try {
-            $setting = ZatcaSetting::current();
-            if (! $setting->isConfigured()) {
-                return;
-            }
-
             $transaction = Transaction::query()
                 ->whereIn('type', ['sell', 'sell-return'])
                 ->whereIn('status', ['approved', 'final'])
@@ -57,6 +56,11 @@ class ZatcaAutoSyncService
                 ->find($transactionId);
 
             if (! $transaction) {
+                return;
+            }
+
+            $setting = ZatcaSetting::forTransaction($transaction);
+            if (! $setting->isConfigured()) {
                 return;
             }
 
@@ -77,42 +81,83 @@ class ZatcaAutoSyncService
      */
     public function syncPendingForDaily(): array
     {
-        $setting = ZatcaSetting::current();
-        if ((string) $setting->auto_sync_mode !== 'daily' || ! $setting->isConfigured()) {
-            return ['success' => 0, 'failed' => 0];
-        }
-
         $success = 0;
         $failed = 0;
 
-        // Tax invoices first so credit notes can reference synced parents.
-        foreach (['sell', 'sell-return'] as $type) {
-            $transactions = Transaction::query()
-                ->where('type', $type)
-                ->whereIn('status', ['approved', 'final'])
-                ->with(['client.billingAddress', 'sell_lines.product', 'purchases_lines.product'])
-                ->whereDoesntHave('zatcaInvoiceSync', function ($q) {
-                    $q->where('status', ZatcaInvoiceSync::STATUS_SYNCED);
-                })
-                ->orderBy('id')
-                ->limit(200)
-                ->get();
+        foreach (ZatcaSetting::configuredOwners() as $setting) {
+            if ((string) $setting->auto_sync_mode !== 'daily') {
+                continue;
+            }
 
-            foreach ($transactions as $transaction) {
-                $result = $this->sellSync->syncOne(
-                    $transaction,
-                    $this->resolveReportType($transaction),
-                    $setting->fresh()
-                );
-                if ($result['success']) {
-                    $success++;
-                } else {
-                    $failed++;
+            // Tax invoices first so credit notes can reference synced parents.
+            foreach (['sell', 'sell-return'] as $type) {
+                foreach ($this->pendingTransactionsForSetting($setting, $type) as $transaction) {
+                    $result = $this->sellSync->syncOne(
+                        $transaction,
+                        $this->resolveReportType($transaction),
+                        $setting->fresh()
+                    );
+                    if ($result['success']) {
+                        $success++;
+                    } else {
+                        $failed++;
+                    }
                 }
             }
         }
 
         return compact('success', 'failed');
+    }
+
+    /**
+     * @return \Illuminate\Support\Collection<int, Transaction>
+     */
+    private function pendingTransactionsForSetting(ZatcaSetting $setting, string $type)
+    {
+        $query = Transaction::query()
+            ->where('type', $type)
+            ->whereIn('status', ['approved', 'final'])
+            ->with(['client.billingAddress', 'sell_lines.product', 'purchases_lines.product'])
+            ->whereDoesntHave('zatcaInvoiceSync', function ($q) {
+                $q->where('status', ZatcaInvoiceSync::STATUS_SYNCED);
+            });
+
+        $this->constrainTransactionsToSettingOwner($query, $setting);
+
+        return $query->orderBy('id')->limit(200)->get();
+    }
+
+    private function constrainTransactionsToSettingOwner($query, ZatcaSetting $setting): void
+    {
+        if (! Schema::hasColumn('zatca_settings', 'franchise_company_id')) {
+            return;
+        }
+
+        try {
+            if (! class_exists(FranchiseDataAccess::class) || ! FranchiseDataAccess::isolationApplies()) {
+                return;
+            }
+        } catch (Throwable) {
+            return;
+        }
+
+        $franchiseCompanyId = (int) ($setting->franchise_company_id ?? 0);
+        if ($franchiseCompanyId > 0) {
+            $ids = Establishment::withoutGlobalScope('excludeFranchise')
+                ->where('franchise_id', $franchiseCompanyId)
+                ->pluck('id');
+            $query->whereIn('establishment_id', $ids->isEmpty() ? [0] : $ids->all());
+
+            return;
+        }
+
+        $franchiseEstIds = Establishment::withoutGlobalScope('excludeFranchise')
+            ->whereNotNull('franchise_id')
+            ->where('franchise_id', '>', 0)
+            ->pluck('id');
+        if ($franchiseEstIds->isNotEmpty()) {
+            $query->whereNotIn('establishment_id', $franchiseEstIds->all());
+        }
     }
 
     private function resolveReportType(Transaction $transaction): string

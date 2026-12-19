@@ -53,6 +53,7 @@
     <form method="GET" class="bs-filters-card mb-4 no-print">
         <div class="row g-3 align-items-end">
             @include('accounting::reports.partials.income-statement-comparison-filters')
+            @include('accounting::reports.partials.franchise-book-filter')
 
             <div id="is-single-period-dates" class="col-md-6 col-lg-2 {{ ($isComparisonActive ?? false) ? 'd-none' : '' }}">
                 <label class="form-label small mb-1">@lang('accounting::lang.from_date')</label>

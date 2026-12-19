@@ -51,7 +51,7 @@ class SuppliersReceiptsController extends Controller
         $duplicateDefaults = TransactionPayments::formDefaultsFromPaymentForDuplicate(
             (int) $request->query('from_payment', 0),
             true
-        );
+        ) ?? TransactionPayments::formDefaultsFromInvoiceQuery($request, true);
 
         return view('sales::receipts.create', compact('clients', 'cost_centers', 'supplier', 'accounts', 'countries', 'duplicateDefaults'));
     }

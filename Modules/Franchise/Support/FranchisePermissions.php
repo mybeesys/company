@@ -6,7 +6,7 @@ namespace Modules\Franchise\Support;
  * Franchise EMS names (must match dashboard-permissions.php).
  * Keep the existing prefix "Franchise Companies" — wildcard is Franchise Companies.all.{action}.
  *
- * Tabs: Companies, Branches, Products, Menus, Supply, Fees, Visits, OpsVisits.
+ * Tabs: Companies, Branches, Products, Menus, Supply, Fees, Visits, OpsVisits, Reports.
  * Contracts live on the company page and follow Companies CUD.
  */
 final class FranchisePermissions
@@ -77,6 +77,10 @@ final class FranchisePermissions
 
     public const OPS_VISITS_DELETE = 'Franchise Companies.OpsVisits.delete';
 
+    public const REPORTS_SHOW = 'Franchise Companies.Reports.show';
+
+    public const REPORTS_PRINT = 'Franchise Companies.Reports.print';
+
     /**
      * Tab gate: entity permission OR Franchise Companies.all.{action}.
      *
@@ -110,6 +114,7 @@ final class FranchisePermissions
             self::FEES_SHOW,
             self::VISITS_SHOW,
             self::OPS_VISITS_SHOW,
+            self::REPORTS_SHOW,
         ]));
     }
 
@@ -172,6 +177,10 @@ final class FranchisePermissions
                 'create' => self::OPS_VISITS_CREATE,
                 'update' => self::OPS_VISITS_UPDATE,
                 'delete' => self::OPS_VISITS_DELETE,
+            ],
+            'Reports', 'reports' => [
+                'show' => self::REPORTS_SHOW,
+                'print' => self::REPORTS_PRINT,
             ],
             default => throw new \InvalidArgumentException("Unknown franchise EMS entity [{$entity}]"),
         };

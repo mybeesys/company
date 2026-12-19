@@ -9,6 +9,7 @@ use Modules\Franchise\Http\Controllers\FranchiseProductsController;
 use Modules\Franchise\Http\Controllers\FranchiseFeeController;
 use Modules\Franchise\Http\Controllers\FranchiseSupplyOrderController;
 use Modules\Franchise\Http\Controllers\FranchiseOpsVisitController;
+use Modules\Franchise\Http\Controllers\FranchiseReportController;
 use Modules\Franchise\Http\Controllers\FranchiseVisitController;
 use Modules\Franchise\Support\FranchisePermissions;
 use Stancl\Tenancy\Middleware\InitializeTenancyByDomain;
@@ -204,6 +205,19 @@ Route::middleware([
             Route::get('/{id}', [FranchiseOpsVisitController::class, 'show'])->middleware($show)->name('show');
             Route::post('/{id}/approve', [FranchiseOpsVisitController::class, 'approve'])->middleware($show)->name('approve');
             Route::delete('/{id}', [FranchiseOpsVisitController::class, 'destroy'])->middleware($show)->name('destroy');
+        });
+
+        Route::prefix('reports')->name('reports.')->group(function () use ($perm) {
+            Route::get('/', [FranchiseReportController::class, 'index'])
+                ->middleware($perm(...FranchisePermissions::for('Reports', 'show')))
+                ->name('index');
+            Route::post('/track', [FranchiseReportController::class, 'track'])
+                ->middleware($perm(...FranchisePermissions::for('Reports', 'show')))
+                ->name('track');
+            Route::get('/{report}', [FranchiseReportController::class, 'show'])
+                ->middleware($perm(...FranchisePermissions::for('Reports', 'show')))
+                ->where('report', 'sales|royalty|outstanding-fees|franchisee-performance|branch-comparison|contracts-expiry|sales-growth|profitability')
+                ->name('show');
         });
 
         Route::prefix('fees')->name('fees.')->group(function () use ($perm) {

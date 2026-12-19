@@ -3,6 +3,7 @@
 namespace Modules\Franchise\Services;
 
 use Illuminate\Support\Facades\DB;
+use Modules\Accounting\Services\ContactAccountProvisioner;
 use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Franchise\Models\FranchiseCompanies;
 use Modules\Franchise\Models\FranchiseReferenceLink;
@@ -28,8 +29,8 @@ final class FranchiseIdentityLinker
         return DB::transaction(function () use ($company, $customerAttrs) {
             $company->refresh();
 
-            $customer = $this->resolveOrCreateCustomer($company, $customerAttrs);
-            $supplier = $this->resolveOrCreateSupplier($company);
+            $customer = $this->ensureContactLedger($this->resolveOrCreateCustomer($company, $customerAttrs));
+            $supplier = $this->ensureContactLedger($this->resolveOrCreateSupplier($company));
 
             $before = [
                 'customer_contact_id' => $company->customer_contact_id,
@@ -212,6 +213,17 @@ final class FranchiseIdentityLinker
             'account_id' => null,
             'status' => 'active',
         ]);
+    }
+
+    /**
+     * Same ledger rule as adding a customer/supplier: auto-create the leaf under
+     * the parent from accounting settings (113 / 211) and keep the name in sync.
+     */
+    private function ensureContactLedger(Contact $contact): Contact
+    {
+        ContactAccountProvisioner::ensureLinked($contact);
+
+        return $contact->fresh() ?? $contact;
     }
 
     /**

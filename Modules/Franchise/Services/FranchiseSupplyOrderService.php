@@ -3,7 +3,11 @@
 namespace Modules\Franchise\Services;
 
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
+use Modules\Accounting\Support\AccountingAccess;
+use Modules\Accounting\Support\AccountingPermissions;
+use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Establishment\Models\Establishment;
 use Modules\Employee\Models\Employee;
 use Modules\Franchise\Models\FranchiseAuditLog;
@@ -17,12 +21,18 @@ use Modules\Franchise\Support\FranchiseReferenceTypes;
 use Modules\Franchise\Support\FranchiseSupplyPricing;
 use Modules\Franchise\Support\FranchiseSupplySettings;
 use Modules\Franchise\Support\FranchiseSupplyStatuses;
+use Modules\General\Models\Transaction;
+use Modules\General\Utils\TransactionUtils;
 use Modules\Product\Models\Product;
+use Modules\Purchases\Support\PurchasesAccess;
+use Modules\Purchases\Support\PurchasesPermissions;
+use Modules\Sales\Support\SalesAccess;
+use Modules\Sales\Support\SalesPermissions;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
- * Isolated franchise supply cycle. Does not touch POS / sales / purchase controllers
- * except via FranchiseSupplyBillingDraftService (draft Transaction rows only).
+ * Isolated franchise supply cycle. Posts final paired sell+purchase invoices
+ * through FranchiseSupplyBillingDraftService using the normal journal/inventory paths.
  */
 final class FranchiseSupplyOrderService
 {
@@ -68,6 +78,8 @@ final class FranchiseSupplyOrderService
                 'notes' => $payload['notes'] ?? null,
                 'created_by' => $actor->id ?? null,
                 'billing_status' => 'none',
+                'franchisee_cash_account_id' => $payload['franchisee_cash_account_id'] ?? null,
+                'franchisee_due_account_id' => $payload['franchisee_due_account_id'] ?? null,
             ]);
 
             // Fail early if identities are inconsistent — before any lines/billing.
@@ -109,6 +121,12 @@ final class FranchiseSupplyOrderService
             if (array_key_exists('notes', $payload)) {
                 $order->notes = $payload['notes'];
             }
+            if (array_key_exists('franchisee_cash_account_id', $payload)) {
+                $order->franchisee_cash_account_id = $payload['franchisee_cash_account_id'];
+            }
+            if (array_key_exists('franchisee_due_account_id', $payload)) {
+                $order->franchisee_due_account_id = $payload['franchisee_due_account_id'];
+            }
             $order->save();
 
             if (isset($payload['lines'])) {
@@ -149,19 +167,29 @@ final class FranchiseSupplyOrderService
 
     /**
      * @param  list<array{line_id:int, approved_qty:float|int|string, reason?:string|null}>  $approvals
+     * @param  array{invoice_type?:string, grantor_collection_account_id?:int|null, paid_amount?:float|int|string, payment_on?:string|null}  $billing
      */
-    public function approve(FranchiseSupplyOrder $order, array $approvals, ?object $actor = null): FranchiseSupplyOrder
+    public function approve(FranchiseSupplyOrder $order, array $approvals, ?object $actor = null, array $billing = []): FranchiseSupplyOrder
     {
         $actor = $actor ?? auth()->user();
         $this->assertGrantor($actor);
         $this->assertCanAccessOrder($order, $actor);
         $this->assertStatus($order, [FranchiseSupplyStatuses::SUBMITTED]);
 
+        // New supply billing is always credit on party current accounts.
+        $order->invoice_type = 'due';
+        $order->grantor_collection_account_id = null;
+        $order->grantor_paid_amount = 0;
+        $order->grantor_paid_on = null;
+        $order->franchisee_purchase_account_id = null;
+        $order->save();
+        $this->billingDrafts->assertReadyToPost($order);
+
         $settings = FranchiseSupplySettings::for((int) $order->franchise_company_id);
         $before = $this->orderSnapshot($order->load('lines'));
         $fromStatus = $before['status'] ?? $order->status;
 
-        $fresh = DB::transaction(function () use ($order, $approvals, $actor, $settings, $before) {
+        $fresh = DB::transaction(function () use ($order, $approvals, $actor, $settings, $before, $billing) {
             $lines = $order->lines()->get()->keyBy('id');
             $partial = false;
 
@@ -213,6 +241,9 @@ final class FranchiseSupplyOrderService
             $order->save();
 
             $this->maybeMarkBillingDraft($order, 'approval');
+            if ($order->billing_status === 'draft_pending') {
+                $this->billingDrafts->ensurePostedDocuments($order, 'approval', $actor, $billing);
+            }
 
             $fresh = $order->fresh('lines');
             $this->audit->record(
@@ -230,6 +261,9 @@ final class FranchiseSupplyOrderService
         });
 
         $this->syncBillingDraftsOutsideTransaction($fresh, 'approval', $actor);
+        if ((string) $fresh->billing_status === 'posted') {
+            $this->billingDrafts->queueZatcaForOrder($fresh);
+        }
         FranchiseSupplyNotifier::notifyStatusChanged($fresh, $fromStatus, $fresh->status);
 
         return $fresh->fresh('lines');
@@ -720,16 +754,14 @@ final class FranchiseSupplyOrderService
             default => in_array($moment, ['approval', 'receipt'], true), // draft marker only
         };
 
-        if ($should && $order->billing_status === 'none') {
-            // Never posts a final invoice / journal here — only marks draft_pending.
-            // Real draft Transactions are linked after the status transaction commits.
+        if ($should && in_array((string) $order->billing_status, ['none', 'draft_pending'], true)) {
             $order->billing_status = 'draft_pending';
             $order->save();
         }
     }
 
     /**
-     * After supply status commits: link My Bee draft sell+purchase when billing is pending.
+     * After supply status commits: post final sell+purchase when billing is pending.
      * Failures are audited and do not roll back the supply status transition.
      */
     private function syncBillingDraftsOutsideTransaction(
@@ -738,15 +770,19 @@ final class FranchiseSupplyOrderService
         ?object $actor,
     ): void {
         $order->refresh();
-        if ($order->billing_status !== 'draft_pending') {
+        if (! in_array((string) $order->billing_status, ['draft_pending'], true)) {
             return;
         }
         if ($this->billingDrafts->hasCompleteBillingLink($order)) {
-            return;
+            $sell = \Modules\General\Models\Transaction::query()->find((int) $order->billing_document_id);
+            if ($sell && \Modules\General\Models\Transaction::isFinalizedStatus($sell->status)) {
+                return;
+            }
         }
 
         try {
-            $this->billingDrafts->ensureDraftDocuments($order, $moment, $actor);
+            $this->billingDrafts->ensurePostedDocuments($order, $moment, $actor);
+            $this->billingDrafts->queueZatcaForOrder($order->fresh());
         } catch (\Throwable $e) {
             $this->audit->record(
                 entityType: 'franchise_supply_orders',
@@ -784,13 +820,13 @@ final class FranchiseSupplyOrderService
             'sell_document' => [
                 'type' => $order->billing_document_type,
                 'id' => $order->billing_document_id,
-                'role' => 'grantor_sales_invoice_draft',
+                'role' => 'grantor_sales_invoice',
                 'contact_role' => 'franchisee_as_customer',
             ],
             'purchase_document' => [
                 'type' => $order->billing_purchase_document_type ?? null,
                 'id' => $order->billing_purchase_document_id ?? null,
-                'role' => 'franchisee_purchase_invoice_draft',
+                'role' => 'franchisee_purchase_invoice',
                 'contact_role' => 'grantor_as_supplier',
             ],
             'invoice_notice' => __('franchise::lang.supply_billing_invoice_notice', [
@@ -800,10 +836,141 @@ final class FranchiseSupplyOrderService
                 'ref' => $order->reference_no,
                 'moment' => __('franchise::lang.supply_billing_moment_'.$this->guessBillingMoment($order)),
             ]),
-            'journals_auto_posted' => false,
+            'invoice_type' => $order->billing_status === 'posted' ? ($order->invoice_type ?: 'due') : 'due',
+            'grantor_collection_account_id' => $order->grantor_collection_account_id,
+            'franchisee_purchase_account_id' => $order->franchisee_purchase_account_id,
+            'franchisee_cash_account_id' => $order->franchisee_cash_account_id ?? null,
+            'franchisee_due_account_id' => $order->franchisee_due_account_id ?? null,
+            'grantor_paid_amount' => $order->grantor_paid_amount ?? null,
+            'journals_auto_posted' => $order->billing_status === 'posted',
             'payments_auto_created' => false,
+            'credit_on_current_accounts' => true,
             'excluded_from_franchise_fees' => true,
+            'settlement' => $this->settlementPayload($order),
         ];
+    }
+
+    /**
+     * Settlement options after invoices are posted.
+     * Customer/supplier receipts allocate invoices; accounting vouchers post to party GLs.
+     *
+     * @return array<string, mixed>
+     */
+    public function settlementPayload(FranchiseSupplyOrder $order): array
+    {
+        $posted = (string) $order->billing_status === 'posted';
+        $isFranchisee = FranchiseDataAccess::isFranchisee();
+        $sell = $this->findBillingTransaction((int) ($order->billing_document_id ?? 0));
+        $purchase = $this->findBillingTransaction((int) ($order->billing_purchase_document_id ?? 0));
+        $sellRemaining = $this->invoiceRemaining($sell);
+        $purchaseRemaining = $this->invoiceRemaining($purchase);
+        $customer = Contact::query()->find((int) ($order->customer_contact_id ?? 0));
+        $supplier = Contact::query()->find((int) ($order->supplier_contact_id ?? 0));
+        $note = __('franchise::lang.supply_settlement_note', ['ref' => $order->reference_no]);
+
+        $customerReceiptUrl = null;
+        $supplierReceiptUrl = null;
+        $receiptVoucherUrl = null;
+        $paymentVoucherUrl = null;
+        $customerReceiptsIndexUrl = null;
+        $supplierReceiptsIndexUrl = null;
+        $receiptVouchersIndexUrl = null;
+        $paymentVouchersIndexUrl = null;
+
+        if ($posted && $sell && $sellRemaining > 0.009 && Route::has('create-receipts')) {
+            $customerReceiptUrl = route('create-receipts', array_filter([
+                'client_id' => (int) $order->customer_contact_id,
+                'transaction_id' => (int) $sell->id,
+                'paid_amount' => $sellRemaining,
+                'additional_notes' => $note,
+            ], fn ($v) => $v !== null && $v !== ''));
+        }
+        if ($posted && $purchase && $purchaseRemaining > 0.009 && Route::has('create-suppliers-receipts')) {
+            $supplierReceiptUrl = route('create-suppliers-receipts', array_filter([
+                'client_id' => (int) $order->supplier_contact_id,
+                'transaction_id' => (int) $purchase->id,
+                'paid_amount' => $purchaseRemaining,
+                'additional_notes' => $note,
+            ], fn ($v) => $v !== null && $v !== ''));
+        }
+        if ($posted && $sellRemaining > 0.009 && (int) ($customer?->account_id ?? 0) > 0 && Route::has('receipt-vouchers')) {
+            $receiptVoucherUrl = route('receipt-vouchers', [
+                'from_account' => (int) $customer->account_id,
+                'paid_amount' => $sellRemaining,
+                'notice' => $note,
+                'open' => 1,
+            ]);
+        }
+        if ($posted && $purchaseRemaining > 0.009 && (int) ($supplier?->account_id ?? 0) > 0 && Route::has('payment-vouchers')) {
+            $paymentVoucherUrl = route('payment-vouchers', [
+                'from_account' => (int) $supplier->account_id,
+                'paid_amount' => $purchaseRemaining,
+                'notice' => $note,
+                'open' => 1,
+            ]);
+        }
+        if (Route::has('receipts')) {
+            $customerReceiptsIndexUrl = route('receipts');
+        }
+        if (Route::has('suppliers-receipts')) {
+            $supplierReceiptsIndexUrl = route('suppliers-receipts');
+        }
+        if (Route::has('receipt-vouchers')) {
+            $receiptVouchersIndexUrl = route('receipt-vouchers');
+        }
+        if (Route::has('payment-vouchers')) {
+            $paymentVouchersIndexUrl = route('payment-vouchers');
+        }
+
+        return [
+            'posted' => $posted,
+            'is_franchisee' => $isFranchisee,
+            'sell_remaining' => $sellRemaining,
+            'purchase_remaining' => $purchaseRemaining,
+            'sell_payment_status' => $sell?->payment_status,
+            'purchase_payment_status' => $purchase?->payment_status,
+            'customer_contact_id' => (int) ($order->customer_contact_id ?? 0) ?: null,
+            'supplier_contact_id' => (int) ($order->supplier_contact_id ?? 0) ?: null,
+            'customer_account_id' => (int) ($customer?->account_id ?? 0) ?: null,
+            'supplier_account_id' => (int) ($supplier?->account_id ?? 0) ?: null,
+            'can_customer_receipt' => SalesAccess::can(SalesPermissions::RECEIPTS_CREATE),
+            'can_supplier_receipt' => PurchasesAccess::can(PurchasesPermissions::VOUCHERS_CREATE),
+            'can_receipt_voucher' => AccountingAccess::can(AccountingPermissions::RECEIPT_CREATE),
+            'can_payment_voucher' => AccountingAccess::can(AccountingPermissions::PAYMENT_CREATE),
+            'can_customer_receipts_index' => SalesAccess::can(SalesPermissions::RECEIPTS_SHOW),
+            'can_supplier_receipts_index' => PurchasesAccess::can(PurchasesPermissions::VOUCHERS_SHOW),
+            'can_receipt_vouchers_index' => AccountingAccess::can(AccountingPermissions::RECEIPT_SHOW),
+            'can_payment_vouchers_index' => AccountingAccess::can(AccountingPermissions::PAYMENT_SHOW),
+            'customer_receipt_url' => $customerReceiptUrl,
+            'supplier_receipt_url' => $supplierReceiptUrl,
+            'receipt_voucher_url' => $receiptVoucherUrl,
+            'payment_voucher_url' => $paymentVoucherUrl,
+            'customer_receipts_index_url' => $customerReceiptsIndexUrl,
+            'supplier_receipts_index_url' => $supplierReceiptsIndexUrl,
+            'receipt_vouchers_index_url' => $receiptVouchersIndexUrl,
+            'payment_vouchers_index_url' => $paymentVouchersIndexUrl,
+            'note' => $note,
+        ];
+    }
+
+    private function findBillingTransaction(int $id): ?Transaction
+    {
+        if ($id <= 0) {
+            return null;
+        }
+
+        return Transaction::query()->withoutGlobalScopes()->find($id);
+    }
+
+    private function invoiceRemaining(?Transaction $transaction): float
+    {
+        if (! $transaction) {
+            return 0.0;
+        }
+
+        $paid = (new TransactionUtils)->getTotalPaid($transaction->id);
+
+        return max(0.0, round((float) $transaction->final_total - (float) $paid, 2));
     }
 
     /**

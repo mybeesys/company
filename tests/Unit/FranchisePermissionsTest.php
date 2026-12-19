@@ -15,6 +15,8 @@ class FranchisePermissionsTest extends TestCase
         $this->assertSame('Franchise Companies.Products.update', FranchisePermissions::crud('Products')['update']);
         $this->assertArrayNotHasKey('create', FranchisePermissions::crud('Products'));
         $this->assertArrayNotHasKey('delete', FranchisePermissions::crud('Menus'));
+        $this->assertSame(FranchisePermissions::REPORTS_SHOW, FranchisePermissions::crud('Reports')['show']);
+        $this->assertSame(FranchisePermissions::REPORTS_PRINT, FranchisePermissions::crud('reports')['print']);
     }
 
     public function test_tab_gates_or_module_all(): void
@@ -41,6 +43,7 @@ class FranchisePermissionsTest extends TestCase
         $this->assertContains(FranchisePermissions::FEES_SHOW, $any);
         $this->assertContains(FranchisePermissions::VISITS_SHOW, $any);
         $this->assertContains(FranchisePermissions::OPS_VISITS_SHOW, $any);
+        $this->assertContains(FranchisePermissions::REPORTS_SHOW, $any);
     }
 
     public function test_catalog_keeps_all_and_adds_tabs_without_renaming_prefix(): void
@@ -63,6 +66,8 @@ class FranchisePermissionsTest extends TestCase
             FranchisePermissions::VISITS_CREATE,
             FranchisePermissions::OPS_VISITS_SHOW,
             FranchisePermissions::OPS_VISITS_CREATE,
+            FranchisePermissions::REPORTS_SHOW,
+            FranchisePermissions::REPORTS_PRINT,
         ] as $name) {
             $this->assertContains($name, $names);
         }

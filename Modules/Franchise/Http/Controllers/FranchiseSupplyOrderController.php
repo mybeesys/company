@@ -4,9 +4,11 @@ namespace Modules\Franchise\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Modules\Accounting\Models\AccountingAccount;
 use Modules\Establishment\Models\Establishment;
 use Modules\Franchise\Models\FranchiseCompanies;
 use Modules\Franchise\Models\FranchiseSupplyOrder;
+use Modules\Zatca\Models\ZatcaSetting;
 use Modules\Franchise\Services\FranchiseIdempotency;
 use Modules\Franchise\Services\FranchiseSupplyOrderService;
 use Modules\Franchise\Support\FranchiseAccess;
@@ -220,13 +222,19 @@ class FranchiseSupplyOrderController extends Controller
             'approvals.*.line_id' => 'required|integer',
             'approvals.*.approved_qty' => 'required|numeric|min:0',
             'approvals.*.reason' => 'nullable|string|max:500',
+            'invoice_note' => 'nullable|string',
+            'additionalNotes' => 'nullable|string',
         ]);
 
         return $this->idempotency->run(
             $request,
             'franchise.supply.approve.'.$order->id,
             function () use ($order, $data) {
-                $fresh = $this->orders->approve($order, $data['approvals']);
+                $fresh = $this->orders->approve($order, $data['approvals'], null, [
+                    'invoice_type' => 'due',
+                    'invoice_note' => $data['invoice_note'] ?? null,
+                    'additionalNotes' => $data['additionalNotes'] ?? null,
+                ]);
 
                 return [200, [
                     'success' => true,
@@ -531,6 +539,18 @@ class FranchiseSupplyOrderController extends Controller
                 ->values()
                 ->all(),
             'currency' => \App\Helpers\CurrencyHelper::get_format_currency(),
+            'accounts' => AccountingAccount::forDropdown()->map(function ($account) {
+                return [
+                    'id' => (int) $account->id,
+                    'name_ar' => $account->name_ar,
+                    'name_en' => $account->name_en,
+                    'account_primary_type' => $account->account_primary_type,
+                    'gl_code' => $account->gl_code,
+                ];
+            })->values()->all(),
+            'zatca' => FranchiseDataAccess::isFranchisee()
+                ? ZatcaSetting::opsForSellUi()
+                : ZatcaSetting::opsForGrantorUi(),
         ];
     }
 

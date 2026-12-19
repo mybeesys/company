@@ -114,6 +114,7 @@
 @endsection
 
 @section('script')
+@include('zatca::partials.certificate-vat-modal')
 <script>
 (function () {
     const select2Options = {

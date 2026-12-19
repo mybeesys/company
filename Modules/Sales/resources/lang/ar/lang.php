@@ -58,6 +58,7 @@ return [
     'contact_missing_accounting_account_short' => 'العميل غير مربوط بحساب محاسبي',
     'cashier_unexpected' => 'تعذر إتمام الفاتورة. حاول مرة أخرى أو تواصل مع الدعم.',
     'duplicate_receipt_prefill_hint' => 'تم نسخ قيم السند إلى النموذج. اختر طريقة التوزيع والفواتير ثم احفظ.',
+    'invoice_receipt_prefill_hint' => 'تم تعبئة الطرف والفاتورة والمبلغ المتبقي. اختر حساب الصندوق أو البنك ثم احفظ.',
     'confirm_delete_receipt_payment' => 'هل تريد حذف هذا السند والقيد المحاسبي المرتبط به؟ لا يمكن التراجع عن هذا الإجراء.',
     'delete_receipt_confirm_title' => 'حذف السند؟',
     'delete_receipt_confirm_btn' => 'نعم، احذف',

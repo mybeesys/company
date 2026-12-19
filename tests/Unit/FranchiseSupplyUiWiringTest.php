@@ -47,6 +47,9 @@ class FranchiseSupplyUiWiringTest extends TestCase
         $this->assertStringContainsString('create-financial-summary', $create);
         $this->assertStringContainsString('create-save-draft', $create);
         $this->assertStringContainsString('create-save-submit', $create);
+        $this->assertStringContainsString('supply_billing_credit_notice', $create);
+        $this->assertStringContainsString('x-form.field-hint', $create);
+        $this->assertStringNotContainsString('create-cash-account', $create);
         $this->assertStringNotContainsString('create-line-discount', $create);
         $this->assertStringNotContainsString('invoice_discount', $create);
         $this->assertStringContainsString('Idempotency-Key', $create);
@@ -80,6 +83,11 @@ class FranchiseSupplyUiWiringTest extends TestCase
         $this->assertStringContainsString('${BOOT.routes.show}/${order.id}/${mode}', $show);
         $this->assertStringContainsString('Idempotency-Key', $show);
         $this->assertStringContainsString('detail-action-btn', $show);
+        $this->assertStringContainsString('supply-settlement-panel', $show);
+        $this->assertStringContainsString('supply_billing_credit_notice', $show);
+        $this->assertStringContainsString('x-form.field-hint', $show);
+        $this->assertStringContainsString('ki-information-5', $show);
+        $this->assertStringContainsString('data-bs-toggle="tooltip"', $show);
     }
 
     public function test_supply_controller_create_show_and_route_order(): void

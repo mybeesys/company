@@ -18,6 +18,7 @@ return [
     'franchise_supply_and_fees' => 'Supply & franchise fees',
     'franchise_supply' => 'Franchise supply',
     'franchise_fees' => 'Franchise fees',
+    'franchise_reports' => 'Reports',
 
     'roles' => 'Roles',
     'crm' => 'CRM',

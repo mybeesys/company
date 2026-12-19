@@ -26,6 +26,7 @@ return [
     'franchise_supply_and_fees' => 'التوريد ورسوم الامتياز',
     'franchise_supply' => 'توريد الفرنشايز',
     'franchise_fees' => 'رسوم الفرنشايز',
+    'franchise_reports' => 'التقارير',
     'roles' => 'الأدوار',
     'crm' => 'إدارة علاقات العملاء',
     'reports_module' => 'تقارير عامة',

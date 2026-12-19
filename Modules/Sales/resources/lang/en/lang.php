@@ -58,6 +58,7 @@ return [
     'contact_missing_accounting_account_short' => 'Customer has no linked accounting account',
     'cashier_unexpected' => 'Could not complete the invoice. Try again or contact support.',
     'duplicate_receipt_prefill_hint' => 'Values were copied from the selected receipt. Choose allocation and invoices, then save.',
+    'invoice_receipt_prefill_hint' => 'The party, invoice, and remaining amount were filled in. Choose the cash or bank account, then save.',
     'confirm_delete_receipt_payment' => 'Delete this receipt and its linked journal entry? You cannot undo this.',
     'delete_receipt_confirm_title' => 'Delete receipt?',
     'delete_receipt_confirm_btn' => 'Yes, delete',

@@ -48,7 +48,12 @@
                                 @if ($showCode)
                                     <code>{{ $err['code'] }}</code>
                                 @endif
-                                <span>{{ $err['message'] ?? '' }}</span>
+                                <span>{{ app(\Modules\Zatca\Services\ZatcaResponseFormatter::class)->presentStored($err['message'] ?? '') }}</span>
+                                @if (app(\Modules\Zatca\Services\ZatcaResponseFormatter::class)->isCertificateVatMismatch($err['message'] ?? ''))
+                                    <button type="button" class="btn btn-sm btn-light-danger ms-2" data-zatca-cert-vat-modal>
+                                        {{ __('zatca::lang.zatca_err_certificate_permissions_details') }}
+                                    </button>
+                                @endif
                             </li>
                         @endforeach
                     </ul>

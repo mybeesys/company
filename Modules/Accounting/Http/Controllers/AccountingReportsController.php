@@ -25,6 +25,7 @@ use Modules\Accounting\Models\AccountingAccountsTransaction;
 use Modules\Accounting\Models\AccountingAccountTypes;
 use Modules\Accounting\Models\AccountingAccTransMapping;
 use Modules\Accounting\Models\AccountingCostCenter;
+use Modules\Accounting\Support\AccountingFranchiseBookScope;
 use Modules\Accounting\Support\AccountingOpeningBalanceScope;
 use Modules\Accounting\Support\AccountingReportDateResolver;
 use Modules\Accounting\Utils\AccountingUtil;
@@ -359,7 +360,9 @@ class AccountingReportsController extends Controller
             ->whereBetween('AAT.operation_date', [$start_date, $end_date])
             ->when(! empty($choose_cost_center_select), function ($query) use ($choose_cost_center_select) {
                 $query->whereIn('AAT.cost_center_id', $choose_cost_center_select);
-            })
+            });
+        AccountingFranchiseBookScope::constrain($accounts, 'AAT');
+        $accounts = $accounts
             ->where(function ($query) {
                 $query->whereIn('accounting_accounts.account_type', ['income', 'expenses'])
                     ->orWhereIn('accounting_accounts.account_primary_type', ['income', 'expenses'])
@@ -1009,6 +1012,8 @@ class AccountingReportsController extends Controller
         if ($costCenterIds !== []) {
             $q->whereIn('t.cost_center_id', $costCenterIds);
         }
+
+        AccountingFranchiseBookScope::constrain($q, 't');
 
         return $q;
     }
@@ -1846,6 +1851,7 @@ class AccountingReportsController extends Controller
                 if (! empty($choose_cost_center_select)) {
                     $query->whereIn('cost_center_id', $choose_cost_center_select);
                 }
+                AccountingFranchiseBookScope::constrain($query, 'accounting_accounts_transactions');
             });
 
         $this->applyJournalReportSourceFilter($query, $this->normalizeJournalSources($request));
