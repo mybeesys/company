@@ -360,6 +360,7 @@ final class CashFlowAmountEngine
                 if ($this->costCenterIds !== []) {
                     $join->whereIn('AAT.cost_center_id', $this->costCenterIds);
                 }
+                \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($join, 'AAT');
             })
             ->whereIn('accounting_accounts.id', $accountIds)
             ->groupBy('accounting_accounts.id', 'accounting_accounts.account_primary_type', 'accounting_accounts.gl_code')
@@ -382,6 +383,7 @@ final class CashFlowAmountEngine
                 if ($this->costCenterIds !== []) {
                     $join->whereIn('AAT.cost_center_id', $this->costCenterIds);
                 }
+                \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($join, 'AAT');
             })
             ->whereIn('accounting_accounts.id', $accountIds)
             ->groupBy('accounting_accounts.id', 'accounting_accounts.account_primary_type', 'accounting_accounts.gl_code')
@@ -432,10 +434,12 @@ final class CashFlowAmountEngine
         }
 
         if ($missing !== []) {
-            $rows = DB::table('accounting_accounts_transactions as AAT')
+            $periodQuery = DB::table('accounting_accounts_transactions as AAT')
                 ->whereIn('AAT.accounting_account_id', $missing)
                 ->whereBetween('AAT.operation_date', [$this->startDate, $this->endDate])
-                ->when($this->costCenterIds !== [], fn ($q) => $q->whereIn('AAT.cost_center_id', $this->costCenterIds))
+                ->when($this->costCenterIds !== [], fn ($q) => $q->whereIn('AAT.cost_center_id', $this->costCenterIds));
+            \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($periodQuery, 'AAT');
+            $rows = $periodQuery
                 ->groupBy('AAT.accounting_account_id')
                 ->select(
                     'AAT.accounting_account_id as id',

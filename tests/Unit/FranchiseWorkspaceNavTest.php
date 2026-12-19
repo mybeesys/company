@@ -19,6 +19,8 @@ class FranchiseWorkspaceNavTest extends TestCase
         $this->assertStringContainsString('franchise/products-management?tab=approvals', $menu);
         $this->assertStringContainsString("'badge' => 'pending_approvals'", $menu);
         $this->assertStringContainsString("'grantor_only' => true", $menu);
+        $this->assertStringContainsString("'name' => 'franchise_reports'", $menu);
+        $this->assertStringContainsString("'url' => 'franchise/reports'", $menu);
         $this->assertStringNotContainsString("'name' => 'branches_mgmt'", $menu);
         $this->assertStringNotContainsString("'name' => 'custom_menus_mgmt'", $menu);
         $this->assertStringNotContainsString("'name' => 'franchise_product_mgmt'", $menu);

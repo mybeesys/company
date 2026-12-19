@@ -78,7 +78,11 @@
         @if ($duplicateDefaults ?? null)
             <div class="container mb-5">
                 <div class="alert alert-primary py-3 mb-0">
-                    @lang('sales::lang.duplicate_receipt_prefill_hint')
+                    @if (($duplicateDefaults['prefill_source'] ?? null) === 'invoice')
+                        @lang('sales::lang.invoice_receipt_prefill_hint')
+                    @else
+                        @lang('sales::lang.duplicate_receipt_prefill_hint')
+                    @endif
                 </div>
             </div>
         @endif
@@ -229,6 +233,18 @@
                 getTransaction(clientId);
             });
 
+            function applyPrefillInvoiceChecks() {
+                const ids = (receiptDuplicateDefaults && Array.isArray(receiptDuplicateDefaults.transaction_ids))
+                    ? receiptDuplicateDefaults.transaction_ids.map(String)
+                    : [];
+                if (!ids.length) {
+                    return;
+                }
+                ids.forEach(function(id) {
+                    $('.invoice-check[value="' + id + '"]').prop('checked', true);
+                });
+            }
+
             function getTransaction(clientId) {
                 if (clientId && $('#specified_invoices').is(':checked')) {
                     $.ajax({
@@ -258,6 +274,7 @@
                                 `;
                             }).join('');
                             $transactionsTbody.html(rows);
+                            applyPrefillInvoiceChecks();
                         },
                         error: function(error) {
                             console.error('Error fetching transactions:', error);
@@ -275,6 +292,9 @@
                     }
                     if (receiptDuplicateDefaults.cost_center_id) {
                         $('#cost_center').val(String(receiptDuplicateDefaults.cost_center_id)).trigger('change');
+                    }
+                    if (receiptDuplicateDefaults.paid_amount) {
+                        $('#paid_amount').val(receiptDuplicateDefaults.paid_amount);
                     }
                     if (cid) {
                         $('#client_id').val(String(cid)).trigger('change');

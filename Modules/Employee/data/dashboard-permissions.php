@@ -243,6 +243,21 @@ return [
     ],
 
     [
+        'name' => 'Franchise Companies.Reports.show',
+        'name_ar' => 'تقارير الامتياز',
+        'description' => 'View franchisor franchise reports',
+        'description_ar' => 'عرض تقارير الامتياز التجاري للمانح',
+        'type' => 'ems',
+    ],
+    [
+        'name' => 'Franchise Companies.Reports.print',
+        'name_ar' => 'تقارير الامتياز',
+        'description' => 'Print and export franchisor franchise reports',
+        'description_ar' => 'طباعة وتصدير تقارير الامتياز التجاري للمانح',
+        'type' => 'ems',
+    ],
+
+    [
         'name' => 'dashboard.Dashboard.show',
         'name_ar' => 'لوحة التحكم',
         'description' => '',

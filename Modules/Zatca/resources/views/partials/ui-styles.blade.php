@@ -488,4 +488,29 @@
         max-width: 260px;
         white-space: pre-line;
     }
+    .z-sync-row-error--action {
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        text-align: start;
+        cursor: pointer;
+    }
+    .z-sync-row-error__more {
+        display: inline-block;
+        margin-top: .15rem;
+        color: #912018;
+        font-weight: 700;
+        text-decoration: underline;
+    }
+    .z-cert-vat-modal .modal-body p {
+        color: #374151;
+        line-height: 1.7;
+        margin-bottom: .85rem;
+    }
+    .z-cert-vat-modal__lead {
+        color: #912018 !important;
+        font-weight: 700;
+    }
 </style>

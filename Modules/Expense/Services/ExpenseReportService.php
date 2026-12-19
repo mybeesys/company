@@ -62,6 +62,7 @@ final class ExpenseReportService
         $query = AccountingAccountsTransaction::query()
             ->where("{$table}.type", 'debit')
             ->whereIn("{$table}.accounting_account_id", $accountIds);
+        \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($query, $table);
 
         $startDate = $request->input('start_date');
         $endDate = $request->input('end_date');

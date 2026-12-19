@@ -61,6 +61,12 @@ return [
                     ],
                 ],
             ],
+            [
+                'name' => 'franchise_reports',
+                'url' => 'franchise/reports',
+                'permission' => \Modules\Franchise\Support\FranchisePermissions::for('Reports', 'show'),
+                'grantor_only' => true,
+            ],
         ],
     ],
 

@@ -5,9 +5,11 @@ namespace Modules\General\Models;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
 use Modules\Accounting\Models\AccountingAccount;
 use Modules\Accounting\Models\AccountingAccountsTransaction;
 use Modules\ClientsAndSuppliers\Models\Contact;
+use Modules\General\Utils\TransactionUtils;
 use Modules\Purchases\Support\PurchasesAccess;
 use Modules\Sales\Support\SalesAccess;
 use Modules\Sales\Utils\SalesUtile;
@@ -100,6 +102,74 @@ class TransactionPayments extends Model
             'paid_amount' => (float) str_replace(',', '', (string) $payment->amount),
             'cost_center_id' => $costCenterId ? (int) $costCenterId : null,
             'additional_notes' => (string) ($payment->note ?? ''),
+        ];
+    }
+
+    /**
+     * Prefill a new customer/supplier receipt from an open invoice (franchise supply settlement).
+     *
+     * @param  bool  $forSupplierContext  true = create-suppliers-receipts, false = create-receipts
+     * @return array<string, mixed>|null
+     */
+    public static function formDefaultsFromInvoiceQuery(Request $request, bool $forSupplierContext): ?array
+    {
+        $transactionId = (int) $request->query('transaction_id', 0);
+        $clientId = (int) $request->query('client_id', 0);
+        if ($transactionId <= 0 && $clientId <= 0) {
+            return null;
+        }
+
+        $transaction = $transactionId > 0
+            ? Transaction::query()->withoutGlobalScopes()->find($transactionId)
+            : null;
+
+        if ($transaction) {
+            $isSupplierInvoice = in_array($transaction->type, ['purchases', 'purchase'], true);
+            if ($forSupplierContext !== $isSupplierInvoice) {
+                return null;
+            }
+            if (! Transaction::isFinalizedStatus($transaction->status)) {
+                return null;
+            }
+            $clientId = (int) $transaction->contact_id;
+        }
+
+        if ($clientId <= 0) {
+            return null;
+        }
+
+        $contact = Contact::query()->find($clientId);
+        if (! $contact) {
+            return null;
+        }
+        $expectedType = $forSupplierContext ? 'supplier' : 'customer';
+        if ((string) $contact->business_type !== $expectedType) {
+            return null;
+        }
+
+        $remaining = 0.0;
+        if ($transaction) {
+            $paid = (new TransactionUtils)->getTotalPaid($transaction->id);
+            $remaining = max(0.0, round((float) $transaction->final_total - (float) $paid, 2));
+        }
+
+        $requestedPaid = $request->query('paid_amount');
+        $paidAmount = ($requestedPaid !== null && $requestedPaid !== '')
+            ? round((float) $requestedPaid, 2)
+            : $remaining;
+        if ($remaining > 0 && $paidAmount - $remaining > 0.009) {
+            $paidAmount = $remaining;
+        }
+
+        return [
+            'client_id' => $clientId,
+            'account_id' => null,
+            'payment_on' => now()->format('Y-m-d'),
+            'paid_amount' => $paidAmount > 0 ? $paidAmount : null,
+            'cost_center_id' => null,
+            'additional_notes' => trim((string) $request->query('additional_notes', '')),
+            'transaction_ids' => ($transaction && $remaining > 0.009) ? [(int) $transaction->id] : [],
+            'prefill_source' => 'invoice',
         ];
     }
 

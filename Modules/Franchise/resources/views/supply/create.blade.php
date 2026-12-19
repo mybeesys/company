@@ -19,6 +19,7 @@
         #unit + .select2-container { width: max-content !important; }
         #salesTable tbody tr.sales-line-row { cursor: default; }
         .franchise-supply-create .select2-container { min-width: 140px; }
+        .tooltip-inner { max-width: 22rem; text-align: start; }
     </style>
 @endsection
 
@@ -50,7 +51,10 @@
         <div class="col-sm">
             <div class="card" data-section="contact" style="border: 0; box-shadow: none">
                 <div class="container">
-                    <div class="text-muted fw-semibold fs-8 mb-4">{{ __('franchise::lang.supply_create_destination_section') }}</div>
+                    <div class="text-muted fw-semibold fs-8 mb-4 d-inline-flex align-items-center">
+                        {{ __('franchise::lang.supply_create_destination_section') }}
+                        <x-form.field-hint :hint="__('franchise::lang.supply_billing_credit_notice')" />
+                    </div>
                     @unless ($isFranchisee)
                         <div class="d-flex align-items-center mb-5">
                             <label class="fs-6 fw-semibold mb-2 required" style="width: 150px;">{{ __('franchise::lang.supply_company') }}</label>
@@ -601,6 +605,11 @@
             }
         } catch (e) {}
         addCreateLine();
+        if (window.bootstrap && bootstrap.Tooltip) {
+            document.querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => {
+                bootstrap.Tooltip.getOrCreateInstance(el);
+            });
+        }
     })();
 })();
 </script>

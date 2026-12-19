@@ -136,4 +136,13 @@ class FranchiseP1IdentityAuditIdempotencyTest extends TestCase
         $this->assertArrayHasKey('product:10', $desired);
         $this->assertArrayHasKey('modifier:3', $desired);
     }
+
+    public function test_identity_linker_provisions_contact_ledger_under_accounting_parent(): void
+    {
+        $src = file_get_contents(dirname(__DIR__, 2).'/Modules/Franchise/Services/FranchiseIdentityLinker.php');
+        $this->assertStringContainsString('ContactAccountProvisioner', $src);
+        $this->assertStringContainsString('ensureContactLedger', $src);
+        $this->assertStringContainsString('ensureLinked($contact)', $src);
+        $this->assertStringNotContainsString('tenant_entitled', $src);
+    }
 }

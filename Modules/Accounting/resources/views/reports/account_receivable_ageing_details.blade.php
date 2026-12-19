@@ -50,6 +50,7 @@
 
                     <div class="card-body">
                         <form method="GET" action="{{ route('account-receivable-ageing-details') }}" class="row g-3 mb-4">
+                        @include('accounting::reports.partials.franchise-book-filter')
                             <div class="col-md-3">
                                 <label>{{ __('accounting::lang.to_date') }}</label>
                                 <input type="date" class="form-control" name="as_of_date" value="{{ $filters['as_of_date'] ?? now()->toDateString() }}">

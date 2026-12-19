@@ -338,7 +338,8 @@ final class CustomerSupplierStatementReportService
       ])
       ->where('accounting_account_id', $accountId)
       ->when(! empty($costCenterIds), fn ($q) => $q->whereIn('cost_center_id', $costCenterIds))
-      ->when(! empty($establishmentIds), function ($query) use ($establishmentIds) {
+      ->tap(fn ($q) => \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($q, 'accounting_accounts_transactions'))
+      ->when(! \Modules\Accounting\Support\AccountingFranchiseBookScope::enabled() && ! empty($establishmentIds), function ($query) use ($establishmentIds) {
         $query->where(function ($sub) use ($establishmentIds) {
           $sub->whereHas('transaction', fn ($t) => $t->whereIn('establishment_id', $establishmentIds))
             ->orWhereDoesntHave('transaction');
@@ -389,7 +390,8 @@ final class CustomerSupplierStatementReportService
     $openingQuery = AccountingAccountsTransaction::query()
       ->where('accounting_account_id', $accountId)
       ->when(! empty($costCenterIds), fn ($q) => $q->whereIn('cost_center_id', $costCenterIds))
-      ->when(! empty($establishmentIds), function ($query) use ($establishmentIds) {
+      ->tap(fn ($q) => \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($q, 'accounting_accounts_transactions'))
+      ->when(! \Modules\Accounting\Support\AccountingFranchiseBookScope::enabled() && ! empty($establishmentIds), function ($query) use ($establishmentIds) {
         $query->where(function ($sub) use ($establishmentIds) {
           $sub->whereHas('transaction', fn ($t) => $t->whereIn('establishment_id', $establishmentIds))
             ->orWhereDoesntHave('transaction');
@@ -436,8 +438,10 @@ final class CustomerSupplierStatementReportService
     $query = AccountingAccount::query()
       ->where('accounting_accounts.id', $accountId)
       ->join('accounting_accounts_transactions as AAT', 'AAT.accounting_account_id', '=', 'accounting_accounts.id')
-      ->when(! empty($costCenterIds), fn ($q) => $q->whereIn('AAT.cost_center_id', $costCenterIds))
-      ->when(! empty($establishmentIds), function ($q) use ($establishmentIds) {
+      ->when(! empty($costCenterIds), fn ($q) => $q->whereIn('AAT.cost_center_id', $costCenterIds));
+    \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($query, 'AAT');
+    $query = $query
+      ->when(! \Modules\Accounting\Support\AccountingFranchiseBookScope::enabled() && ! empty($establishmentIds), function ($q) use ($establishmentIds) {
         $q->where(function ($sub) use ($establishmentIds) {
           $sub->whereExists(function ($exists) use ($establishmentIds) {
             $exists->select(DB::raw(1))

@@ -147,16 +147,7 @@
                                             <div class="text-muted small mt-1">{{ $statusLabel }}</div>
                                         @endif
                                         @if ($sync?->last_error)
-                                            @php
-                                                $errorLines = preg_split("/\r\n|\n|\r/", (string) $sync->last_error) ?: [];
-                                                $firstError = $errorLines[0] ?? $sync->last_error;
-                                            @endphp
-                                            <div class="z-sync-row-error mt-1" title="{{ $sync->last_error }}">
-                                                {{ \Illuminate\Support\Str::limit($firstError, 120) }}
-                                                @if (count($errorLines) > 1)
-                                                    <div class="text-muted">+{{ count($errorLines) - 1 }}</div>
-                                                @endif
-                                            </div>
+                                            @include('zatca::partials.sync-row-error', ['error' => $sync->last_error, 'limit' => 120])
                                         @endif
                                     </td>
                                     <td class="text-muted small">

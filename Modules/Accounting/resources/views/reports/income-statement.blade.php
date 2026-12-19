@@ -86,6 +86,7 @@
                     @endforeach
                 </select>
             </div>
+            @include('accounting::reports.partials.franchise-book-filter')
             <div class="col-md-6 col-lg-3">
                 <label class="form-label small mb-1" for="choose_cost_center_select">@lang('accounting::lang.cost_center')</label>
                 <select name="choose_cost_center_select[]" id="choose_cost_center_select"
@@ -336,6 +337,8 @@
         if (startDate) params.append('start_date', startDate);
         if (endDate) params.append('end_date', endDate);
         if (hideZero !== null) params.append('hide_zero_lines', hideZero);
+        const franchiseBook = $('#franchise_book').val();
+        if (franchiseBook) params.append('franchise_book', franchiseBook);
         const levelFilter = $('#level_filter').val();
         if (levelFilter !== undefined && levelFilter !== null && levelFilter !== '') {
             params.append('level_filter', levelFilter);

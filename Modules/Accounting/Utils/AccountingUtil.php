@@ -2499,6 +2499,8 @@ class AccountingUtil
                 ->where('transactions.status', 'approved');
         }
 
+        \Modules\Accounting\Support\AccountingFranchiseBookScope::constrainTransactions($query);
+
         $dues = $query->whereIn('transactions.payment_status', ['partial', 'due'])
             ->when($contactId, function ($q) use ($contactId) {
                 return $q->where('transactions.contact_id', $contactId);

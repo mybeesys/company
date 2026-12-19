@@ -155,6 +155,7 @@ class TreeAccountsController extends Controller
             ->when($costCenterIds, function ($query) use ($costCenterIds) {
                 return $query->whereIn('cost_center_id', $costCenterIds);
             });
+        \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($openingQuery, 'accounting_accounts_transactions');
 
         AccountingOpeningBalanceScope::applyOpeningScope($openingQuery, $startDate);
 
@@ -184,14 +185,17 @@ class TreeAccountsController extends Controller
         [$start, $end] = $this->ledgerDateRange($request);
         $accountIds = $scopedAccountIds ?? $this->ledgerScopedAccountIds($account);
 
-        return AccountingAccountsTransaction::with(['accTransMapping', 'createdBy', 'transaction', 'account', 'costCenter'])
+        $ledgerQuery = AccountingAccountsTransaction::with(['accTransMapping', 'createdBy', 'transaction', 'account', 'costCenter'])
             ->whereIn('accounting_account_id', $accountIds)
             // Compare by calendar date so DATETIME posts on the end day are not cut off at 00:00:00.
             ->whereDate('operation_date', '>=', $start)
             ->whereDate('operation_date', '<=', $end)
             ->tap(function ($query) use ($start) {
                 AccountingOpeningBalanceScope::applyExcludeOpeningOnStartFromPeriod($query, $start);
-            })
+            });
+        \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($ledgerQuery, 'accounting_accounts_transactions');
+
+        return $ledgerQuery
             ->when($costCenters, function ($query) use ($costCenters) {
                 return $query->whereIn('cost_center_id', $costCenters);
             })
@@ -223,22 +227,23 @@ class TreeAccountsController extends Controller
 
         // Single leaf: keep the historical join+balanceFormula path (identical behaviour).
         if (count($scopedAccountIds) === 1 && (int) ($account->id ?? 0) === (int) $scopedAccountIds[0]) {
-            return (float) AccountingAccount::query()
-                ->leftJoin(
-                    'accounting_accounts_transactions as AAT',
-                    'AAT.accounting_account_id',
-                    '=',
-                    'accounting_accounts.id'
-                )
+            $leaf = AccountingAccount::query()
+                ->leftJoin('accounting_accounts_transactions as AAT', function ($join) {
+                    $join->on('AAT.accounting_account_id', '=', 'accounting_accounts.id');
+                    \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($join, 'AAT');
+                })
                 ->where('accounting_accounts.id', $scopedAccountIds[0])
                 ->select([DB::raw(AccountingUtil::balanceFormula())])
-                ->first()
-                ->balance;
+                ->first();
+
+            return (float) ($leaf->balance ?? 0);
         }
 
         // Parent / type consolidation: sum by selected account nature (matches opening + running balance).
-        $agg = AccountingAccountsTransaction::query()
-            ->whereIn('accounting_account_id', $scopedAccountIds)
+        $aggQuery = AccountingAccountsTransaction::query()
+            ->whereIn('accounting_account_id', $scopedAccountIds);
+        \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($aggQuery, 'accounting_accounts_transactions');
+        $agg = $aggQuery
             ->selectRaw("
                 COALESCE(SUM(CASE WHEN type = 'debit' THEN amount ELSE 0 END), 0) as total_debit,
                 COALESCE(SUM(CASE WHEN type = 'credit' THEN amount ELSE 0 END), 0) as total_credit
@@ -281,6 +286,9 @@ class TreeAccountsController extends Controller
         }
         if ($request->filled('account_id') && (int) $request->query('account_id') > 0) {
             $params['account_id'] = (int) $request->query('account_id');
+        }
+        if ($request->filled(\Modules\Accounting\Support\AccountingFranchiseBookScope::REQUEST_KEY)) {
+            $params[\Modules\Accounting\Support\AccountingFranchiseBookScope::REQUEST_KEY] = (string) $request->input(\Modules\Accounting\Support\AccountingFranchiseBookScope::REQUEST_KEY);
         }
 
         return $params;

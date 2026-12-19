@@ -53,6 +53,7 @@ final class BalanceSheetReportBuilder
                 if ($costCenterIds !== []) {
                     $join->whereIn('AAT.cost_center_id', $costCenterIds);
                 }
+                \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($join, 'AAT');
             })
             ->leftJoin('accounting_account_types as acc_subtype', 'acc_subtype.id', '=', 'accounting_accounts.account_sub_type_id')
             ->where(function ($q) {

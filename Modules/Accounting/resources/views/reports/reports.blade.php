@@ -15,6 +15,7 @@
     <section class="content-header py-3 ">
 
         <h2 class="mb-4">@lang('menuItemLang.accounting_reports')</h2>
+        @include('accounting::reports.partials.franchise-book-banner')
 
         <section class="d-flex flex-wrap">
             @php

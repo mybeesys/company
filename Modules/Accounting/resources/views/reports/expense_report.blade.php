@@ -60,6 +60,7 @@
     <div class="er-filters-card no-print">
         <form method="GET" action="{{ route('expense-report') }}" id="expenseReportFilters">
                 <div class="row g-3">
+                    @include('accounting::reports.partials.franchise-book-filter')
                     <div class="col-md-6 col-lg-2">
                         <label class="form-label small">@lang('accounting::lang.from_date')</label>
                         <input type="date" name="start_date" class="form-control form-control-sm" value="{{ $startDate }}">

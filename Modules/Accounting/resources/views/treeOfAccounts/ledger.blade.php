@@ -367,6 +367,7 @@
 
     <form action="{{ $ledgerFilterAction }}" method="GET">
         <div class="row py-5">
+            @include('accounting::reports.partials.franchise-book-filter')
             <div class="col-md-3">
                 <label>{{ __('accounting::lang.from_date') }}</label>
                 @foreach ($ledgerScopeQuery as $scopeKey => $scopeValue)

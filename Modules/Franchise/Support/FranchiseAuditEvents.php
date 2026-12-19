@@ -32,6 +32,8 @@ final class FranchiseAuditEvents
 
     public const BILLING_DRAFT_LINKED = 'billing_draft_linked';
 
+    public const BILLING_POSTED = 'billing_posted';
+
     public const BILLING_BLOCKED = 'billing_blocked';
 
     public const VISIT_STARTED = 'visit_started';

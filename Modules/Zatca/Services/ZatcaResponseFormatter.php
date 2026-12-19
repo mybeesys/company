@@ -150,6 +150,10 @@ class ZatcaResponseFormatter
             return '';
         }
 
+        if ($this->isCertificateVatMismatch($raw)) {
+            return __('zatca::lang.zatca_err_certificate_permissions');
+        }
+
         if (! str_contains($raw, '{') && ! str_contains(strtolower($raw), 'invalid-otp')) {
             return $raw;
         }
@@ -157,6 +161,40 @@ class ZatcaResponseFormatter
         $plain = trim($this->toPlainText($this->fromThrowable(new \RuntimeException($raw))));
 
         return $plain !== '' ? $plain : $raw;
+    }
+
+    public function isCertificateVatMismatch(?string $text): bool
+    {
+        $text = trim((string) $text);
+        if ($text === '') {
+            return false;
+        }
+
+        $lower = strtolower($text);
+        if (str_contains($lower, 'vat number that exists in the authentication certificate')) {
+            return true;
+        }
+
+        $needles = [
+            'الرقم الضريبي في الإعدادات لا يطابق الرقم الموجود في شهادة المصادقة',
+            'The VAT number in settings does not match the VAT in the authentication certificate',
+            'The VAT number in connection settings does not match the VAT registered on the current connection certificate',
+            'الرقم الضريبي في إعدادات الربط لا يطابق الرقم المسجّل في شهادة الربط الحالية',
+        ];
+
+        try {
+            $needles[] = __('zatca::lang.zatca_err_certificate_permissions');
+        } catch (\Throwable) {
+            // Detection still works from the stored phrases above.
+        }
+
+        foreach ($needles as $needle) {
+            if ($needle !== '' && str_contains($text, $needle)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     public function toPlainText(array $formatted): string

@@ -103,13 +103,26 @@
             $('#receipt-vouchers-Modal #notice').val(data.additionalNotes || '');
         }
 
-        $(document).ready(function() {
-            if (!table.length) return;
-            initDatatable();
-            exportButtons([0, 1, 2, 3, 4, 5, 6], '#kt_sell_table');
-            handleSearchDatatable();
-            handleFormFiltersDatatable();
+        function prefillReceiptVoucherFromQuery() {
+            const params = new URLSearchParams(window.location.search);
+            const fromAccount = params.get('from_account');
+            if (!fromAccount) return;
+            resetReceiptVoucherForm();
+            fillReceiptVoucherForm({
+                from_account: fromAccount,
+                account_id: params.get('account_id') || '',
+                pament_on: params.get('pament_on') || new Date().toISOString().slice(0, 10),
+                paid_amount: params.get('paid_amount') || '',
+                cost_center_id: null,
+                additionalNotes: params.get('notice') || '',
+            });
+            if (!params.get('account_id')) {
+                $('#receipt-vouchers-Modal #cash_account').val(null).trigger('change');
+            }
+            $('#receipt-vouchers-Modal').modal('show');
+        }
 
+        $(document).ready(function() {
             $('#receipt-vouchers-Modal #from_account, #receipt-vouchers-Modal #cash_account').select2({
                 dropdownParent: $('#receipt-vouchers-Modal')
             });
@@ -118,6 +131,13 @@
                 placeholder: @json(__('accounting::lang.cost_center')),
                 allowClear: true
             });
+            prefillReceiptVoucherFromQuery();
+
+            if (!table.length) return;
+            initDatatable();
+            exportButtons([0, 1, 2, 3, 4, 5, 6], '#kt_sell_table');
+            handleSearchDatatable();
+            handleFormFiltersDatatable();
 
             $('.receipt-voucher-new-btn').on('click', function() {
                 resetReceiptVoucherForm();

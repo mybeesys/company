@@ -166,7 +166,7 @@ final class CashFlowReportService
 
         $treasuryIds = TreasuryAccounts::ids();
 
-        return AccountingAccountsTransaction::query()
+        $query = AccountingAccountsTransaction::query()
             ->with(['accTransMapping', 'costCenter', 'account'])
             ->whereIn('accounting_account_id', $treasuryIds)
             ->whereBetween('operation_date', [$startDate.' 00:00:00', $endDate.' 23:59:59'])
@@ -178,10 +178,10 @@ final class CashFlowReportService
                 if ($types !== []) {
                     $q->whereIn('sub_type', $types);
                 }
-            })
-            ->orderBy('operation_date')
-            ->orderBy('id')
-            ->get();
+            });
+        \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($query, 'accounting_accounts_transactions');
+
+        return $query->orderBy('operation_date')->orderBy('id')->get();
     }
 
     /** @return array<int, string> */
@@ -326,6 +326,7 @@ final class CashFlowReportService
         if ($costCenterIds !== []) {
             $q->whereIn('cost_center_id', $costCenterIds);
         }
+        \Modules\Accounting\Support\AccountingFranchiseBookScope::constrain($q, 'accounting_accounts_transactions');
 
         $in = (float) (clone $q)->where('type', 'credit')->sum('amount');
         $out = (float) (clone $q)->where('type', 'debit')->sum('amount');

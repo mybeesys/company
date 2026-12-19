@@ -30,6 +30,8 @@
     $supplierContactId = $grantor['contact_id'] ?? $order->supplier_contact_id ?? '—';
     $customerContactId = $franchisee['contact_id'] ?? $order->customer_contact_id ?? '—';
 
+    $billing = $billing ?? [];
+    $settlement = $billing['settlement'] ?? [];
     $sellId = data_get($billing, 'sell_document.id') ?: $order->billing_document_id;
     $purchaseId = data_get($billing, 'purchase_document.id') ?: $order->billing_purchase_document_id;
     $sellLabel = $sellId
@@ -40,11 +42,12 @@
         : __('franchise::lang.supply_billing_not_linked');
 
     $billingStatus = $order->billing_status;
-    $billingStatusLabel = (! $billingStatus || $billingStatus === 'none')
-        ? __('franchise::lang.supply_billing_none')
-        : ($billingStatus === 'draft_pending'
-            ? __('franchise::lang.supply_billing_draft_pending')
-            : $billingStatus);
+    $billingStatusLabel = match ($billingStatus) {
+        null, '', 'none' => __('franchise::lang.supply_billing_none'),
+        'draft_pending' => __('franchise::lang.supply_billing_draft_pending'),
+        'posted' => __('franchise::lang.supply_billing_posted'),
+        default => $billingStatus,
+    };
 
     $fin = $financial ?? [];
     $finLines = collect($fin['lines'] ?? [])->keyBy(fn ($l) => (string) ($l['line_id'] ?? ''));
@@ -93,7 +96,10 @@
         --fs-ink: #1e2129;
         --fs-muted: #7e8299;
         --fs-soft: #fbf8ef;
+        max-width: 100%;
+        overflow-x: hidden;
     }
+    .tooltip-inner { max-width: 22rem; text-align: start; }
     .franchise-supply-show .fs-doc {
         border: 1px solid var(--fs-line);
         border-radius: 1.25rem;
@@ -297,6 +303,98 @@
         padding: 1.25rem 1.4rem;
         margin-bottom: 1rem;
         box-shadow: 0 10px 24px rgba(30, 33, 41, 0.04);
+        max-width: 100%;
+        overflow-x: hidden;
+    }
+    .franchise-supply-show .fs-action-panel .nav-line-tabs .nav-link {
+        min-width: 9rem;
+        color: #3f4254;
+        font-weight: 700;
+    }
+    .franchise-supply-show .fs-action-panel .nav-line-tabs .nav-link.active {
+        color: #181c32;
+    }
+    .franchise-supply-show .fs-approve-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        gap: 1rem 1.25rem;
+        align-items: center;
+        width: 100%;
+        max-width: 100%;
+    }
+    .franchise-supply-show .fs-approve-row:has(#action-grantor-cash-wrap.d-none) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .franchise-supply-show .fs-approve-field {
+        display: flex;
+        align-items: center;
+        min-width: 0;
+        max-width: 100%;
+    }
+    .franchise-supply-show .fs-approve-field > label {
+        width: 7.25rem;
+        flex: 0 0 7.25rem;
+        margin: 0;
+        margin-inline-end: .65rem;
+        color: #181c32;
+    }
+    .franchise-supply-show .fs-approve-field.is-account > label {
+        width: 5.5rem;
+        flex-basis: 5.5rem;
+    }
+    .franchise-supply-show .fs-approve-field > .form-select {
+        flex: 1 1 auto;
+        width: auto !important;
+        min-width: 0;
+        padding: 7px;
+        min-height: 40px;
+    }
+    .franchise-supply-show .fs-approve-field .select2-container {
+        flex: 1 1 auto;
+        width: auto !important;
+        min-width: 0;
+        max-width: 100%;
+    }
+    .franchise-supply-show .fs-approve-field .select2-container .select2-selection {
+        min-height: 40px;
+        border: 1px solid var(--bs-gray-300);
+        display: flex;
+        align-items: center;
+    }
+    .franchise-supply-show .fs-zatca-notice {
+        border: 1px dashed #c4c9d4 !important;
+        background: #f4f6f9;
+        color: #181c32;
+        line-height: 1.75;
+    }
+    .franchise-supply-show .fs-zatca-notice .fs-zatca-text {
+        color: #181c32;
+        font-size: 1rem;
+        font-weight: 700;
+    }
+    .franchise-supply-show .fs-zatca-notice .fs-zatca-text .fs-zatca-final {
+        color: #3f4254;
+        font-weight: 700;
+    }
+    .franchise-supply-show .fs-action-panel .dropzone {
+        min-height: auto;
+        cursor: pointer;
+        border: 1px dashed #e4e6ef !important;
+        background-color: #f9f9fb !important;
+        border-radius: .75rem !important;
+    }
+    .franchise-supply-show .fs-action-panel .dropzone .dz-message {
+        margin: 0 !important;
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        text-align: start;
+    }
+    @media (max-width: 991.98px) {
+        .franchise-supply-show .fs-approve-row,
+        .franchise-supply-show .fs-approve-row:has(#action-grantor-cash-wrap.d-none) {
+            grid-template-columns: minmax(0, 1fr);
+        }
     }
     @media (max-width: 991.98px) {
         .franchise-supply-show .fs-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -381,18 +479,80 @@
             </div>
 
             <div class="fs-billing">
-                <div class="fw-bold text-gray-900 mb-2">
+                <div class="fw-bold text-gray-900 mb-2 d-inline-flex align-items-center">
                     {{ __('franchise::lang.supply_billing_status') }}: {{ $billingStatusLabel }}
+                    <x-form.field-hint :hint="__('franchise::lang.supply_billing_credit_notice')" />
                 </div>
                 <div class="text-muted fs-7 fw-semibold">{{ __('franchise::lang.supply_billing_sell_draft') }}: {{ $sellLabel }}</div>
                 <div class="text-muted fs-7 fw-semibold">{{ __('franchise::lang.supply_billing_purchase_draft') }}: {{ $purchaseLabel }}</div>
-                @if (! empty($billing['invoice_notice']))
-                    <div class="text-muted fs-8 mt-2">{{ $billing['invoice_notice'] }}</div>
-                @endif
-                @if (! empty($billing['invoice_note']))
-                    <div class="text-muted fs-8">{{ $billing['invoice_note'] }}</div>
-                @endif
             </div>
+
+            @if (! empty($settlement['posted']))
+                @php
+                    $isFranchiseeViewer = (bool) ($boot['is_franchisee'] ?? false);
+                    $remaining = $isFranchiseeViewer
+                        ? (float) ($settlement['purchase_remaining'] ?? 0)
+                        : (float) ($settlement['sell_remaining'] ?? 0);
+                @endphp
+                <div class="fs-billing" id="supply-settlement-panel">
+                    <div class="fw-bold text-gray-900 mb-2">{{ __('franchise::lang.supply_settlement_title') }}</div>
+                    <div class="text-muted fs-7 fw-semibold mb-3">{{ __('franchise::lang.supply_settlement_hint') }}</div>
+                    @if ($remaining > 0.009)
+                        <div class="fw-semibold mb-3">
+                            {{ __('franchise::lang.supply_settlement_remaining') }}: {{ $money($remaining) }}
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mb-3">
+                            @if (! $isFranchiseeViewer && ! empty($settlement['can_customer_receipt']) && ! empty($settlement['customer_receipt_url']))
+                                <a class="btn btn-sm btn-primary" href="{{ $settlement['customer_receipt_url'] }}">
+                                    {{ __('franchise::lang.supply_collect_customer_receipt') }}
+                                </a>
+                            @endif
+                            @if ($isFranchiseeViewer && ! empty($settlement['can_supplier_receipt']) && ! empty($settlement['supplier_receipt_url']))
+                                <a class="btn btn-sm btn-primary" href="{{ $settlement['supplier_receipt_url'] }}">
+                                    {{ __('franchise::lang.supply_pay_supplier_voucher') }}
+                                </a>
+                            @endif
+                            @if (! $isFranchiseeViewer && ! empty($settlement['can_receipt_voucher']) && ! empty($settlement['receipt_voucher_url']))
+                                <a class="btn btn-sm btn-light-primary" href="{{ $settlement['receipt_voucher_url'] }}">
+                                    {{ __('franchise::lang.supply_collect_receipt_voucher') }}
+                                </a>
+                            @endif
+                            @if ($isFranchiseeViewer && ! empty($settlement['can_payment_voucher']) && ! empty($settlement['payment_voucher_url']))
+                                <a class="btn btn-sm btn-light-primary" href="{{ $settlement['payment_voucher_url'] }}">
+                                    {{ __('franchise::lang.supply_pay_payment_voucher') }}
+                                </a>
+                            @endif
+                        </div>
+                        <div class="text-muted fs-8 fw-semibold mb-2">{{ __('franchise::lang.supply_settlement_invoice_hint') }}</div>
+                        <div class="text-muted fs-8 fw-semibold mb-3">{{ __('franchise::lang.supply_settlement_voucher_hint') }}</div>
+                    @else
+                        <div class="fw-semibold text-success mb-3">{{ __('franchise::lang.supply_settlement_settled') }}</div>
+                    @endif
+                    <div class="d-flex flex-wrap gap-2">
+                        @if (! $isFranchiseeViewer && ! empty($settlement['can_customer_receipts_index']) && ! empty($settlement['customer_receipts_index_url']))
+                            <a class="btn btn-sm btn-light" href="{{ $settlement['customer_receipts_index_url'] }}">
+                                {{ __('franchise::lang.supply_open_customer_receipts') }}
+                            </a>
+                        @endif
+                        @if ($isFranchiseeViewer && ! empty($settlement['can_supplier_receipts_index']) && ! empty($settlement['supplier_receipts_index_url']))
+                            <a class="btn btn-sm btn-light" href="{{ $settlement['supplier_receipts_index_url'] }}">
+                                {{ __('franchise::lang.supply_open_supplier_vouchers') }}
+                            </a>
+                        @endif
+                        @if (! $isFranchiseeViewer && ! empty($settlement['can_receipt_vouchers_index']) && ! empty($settlement['receipt_vouchers_index_url']))
+                            <a class="btn btn-sm btn-light" href="{{ $settlement['receipt_vouchers_index_url'] }}">
+                                {{ __('franchise::lang.supply_open_receipt_vouchers') }}
+                            </a>
+                        @endif
+                        @if ($isFranchiseeViewer && ! empty($settlement['can_payment_vouchers_index']) && ! empty($settlement['payment_vouchers_index_url']))
+                            <a class="btn btn-sm btn-light" href="{{ $settlement['payment_vouchers_index_url'] }}">
+                                {{ __('franchise::lang.supply_open_payment_vouchers') }}
+                            </a>
+                        @endif
+                    </div>
+                    <div class="text-muted fs-8 fw-semibold mt-3">{{ __('franchise::lang.supply_settlement_manual_hint') }}</div>
+                </div>
+            @endif
 
             @if (! empty($discrepancy['has_discrepancy']))
                 <div class="alert alert-warning">{{ __('franchise::lang.supply_receive_short_warning') }}</div>
@@ -573,6 +733,30 @@
         shippedQty: @json(__('franchise::lang.supply_shipped_qty')),
         receivedQty: @json(__('franchise::lang.supply_received_qty')),
         receiveExceeds: @json(__('franchise::lang.supply_receive_exceeds_shipped')),
+        invoiceType: @json(__('sales::lang.invoice_type')),
+        cash: @json(__('sales::lang.cash')),
+        due: @json(__('sales::lang.due')),
+        account: @json(__('accounting::lang.account')),
+        selectAccount: @json(__('sales::lang.payment_account_select')),
+        grantorAccountRequired: @json(__('franchise::lang.supply_grantor_account_required')),
+        cashAccountRequired: @json(__('franchise::lang.supply_franchisee_cash_account_required')),
+        dueAccountRequired: @json(__('franchise::lang.supply_franchisee_due_account_required')),
+        paymentVouchers: @json(__('sales::lang.Payment vouchers')),
+        paidAmount: @json(__('sales::lang.paid_amount')),
+        paymentOn: @json(__('sales::lang.pament_on')),
+        paymentAccountSelect: @json(__('sales::lang.payment_account_select')),
+        zatcaNotice: @json(__('zatca::lang.sell_instant_sync_notice')),
+        zatcaNotDraft: @json(__('zatca::lang.sell_instant_sync_not_draft')),
+        zatcaNotConfigured: @json(__('zatca::lang.sell_instant_sync_not_configured')),
+        invoiceNote: @json(__('sales::lang.invoice_note')),
+        attachments: @json(__('sales::lang.attachments')),
+        additionalNotes: @json(__('accounting::lang.additionalNotes')),
+        uploadAttachment: @json(__('accounting::lang.upload_attachment')),
+        uploadFile: @json(__('accounting::lang.upload_file')),
+        paymentAccountNote: @json(__('sales::lang.payment_account_note')),
+        zatcaSettingsBtn: @json(__('zatca::lang.sell_instant_sync_settings_btn')),
+        zatcaSettingsUrl: @json(\Illuminate\Support\Facades\Route::has('zatca.settings.edit') ? route('zatca.settings.edit', ['tab' => 'operations']) : url('/zatca/settings?tab=operations')),
+        creditNotice: @json(__('franchise::lang.supply_billing_credit_notice')),
     };
 
     const state = { currentOrder: ORDER, actionMode: null };
@@ -584,6 +768,17 @@
     }
     function esc(v) {
         return String(v ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+    function bindApproveAttachments() {
+        const zone = document.getElementById('supply-approve-dropzone');
+        const input = document.getElementById('supply-approve-file');
+        const hint = document.getElementById('supply-approve-upload-hint');
+        if (!zone || !input) return;
+        zone.addEventListener('click', () => input.click());
+        input.addEventListener('change', () => {
+            const names = Array.from(input.files || []).map((f) => f.name);
+            if (hint) hint.textContent = names.length ? names.join(', ') : I18N.uploadFile;
+        });
     }
     function toast(msg, icon) {
         if (window.Swal) {
@@ -626,6 +821,15 @@
         return payload;
     }
 
+    function creditNoticeIconHtml() {
+        return `<span class="ms-1" data-bs-toggle="tooltip" title="${esc(I18N.creditNotice)}"><i class="ki-outline ki-information-5 text-gray-500 fs-6"></i></span>`;
+    }
+    function initTooltips(root) {
+        if (!window.bootstrap || !bootstrap.Tooltip) return;
+        (root || document).querySelectorAll('[data-bs-toggle="tooltip"]').forEach((el) => {
+            bootstrap.Tooltip.getOrCreateInstance(el);
+        });
+    }
     function hideActionPanel() {
         state.actionMode = null;
         document.getElementById('action-panel')?.classList.add('d-none');
@@ -648,7 +852,12 @@
         panel.classList.remove('d-none');
         panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 
-        if (mode === 'submit' || mode === 'prepare' || mode === 'close') {
+        if (mode === 'submit') {
+            body.innerHTML = `<div class="text-muted d-inline-flex align-items-center">${esc(I18N.confirm || labels[mode])}${creditNoticeIconHtml()}</div>`;
+            initTooltips(body);
+            return;
+        }
+        if (mode === 'prepare' || mode === 'close') {
             body.innerHTML = `<div class="text-muted">${esc(I18N.confirm || labels[mode])}</div>`;
             return;
         }
@@ -660,7 +869,19 @@
 
         const lines = order.lines || [];
         if (mode === 'approve') {
-            body.innerHTML = `<div class="table-responsive"><table class="table align-middle"><thead><tr>
+            const zatca = BOOT.zatca || {};
+            const zatcaOn = zatca.auto_sync_mode === 'instant';
+            const zatcaHtml = zatcaOn ? `<div class="d-flex flex-wrap align-items-center gap-3 py-3 px-4 rounded-2 mb-5 fs-zatca-notice">
+                <i class="ki-duotone ki-information-2 fs-2 text-gray-800 flex-shrink-0"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>
+                <div class="flex-grow-1 fs-zatca-text min-w-200px">
+                    ${esc(I18N.zatcaNotice)} <span class="fs-zatca-final">${esc(I18N.zatcaNotDraft)}</span>
+                    ${zatca.is_configured ? '' : `<span class="d-block mt-1 text-danger fw-bold">${esc(I18N.zatcaNotConfigured)}</span>`}
+                </div>
+                <a href="${esc(I18N.zatcaSettingsUrl)}" class="btn btn-sm btn-light btn-active-light-primary flex-shrink-0 py-1 px-3">${esc(I18N.zatcaSettingsBtn)}</a>
+            </div>` : '';
+            body.innerHTML = `${zatcaHtml}
+                <div class="mb-5">${creditNoticeIconHtml()}</div>
+                <div class="table-responsive mb-5"><table class="table align-middle"><thead><tr>
                 <th>${esc(I18N.product)}</th>
                 <th>${esc(I18N.requestedQty)}</th>
                 <th>${esc(I18N.approvedQty)}</th>
@@ -673,7 +894,42 @@
                     <td><input type="number" min="0" step="any" class="form-control form-control-solid action-approved-qty" value="${l.requested_qty}"></td>
                     <td><input type="text" class="form-control form-control-solid action-approved-reason" maxlength="500"></td>
                 </tr>`).join('')}
-            </tbody></table></div>`;
+            </tbody></table></div>
+                <div class="card-toolbar">
+                <ul class="nav nav-tabs nav-line-tabs nav-stretch fs-6 border-0 fw-bold" role="tablist">
+                    <li class="nav-item" role="presentation">
+                        <a class="nav-link justify-content-center text-active-gray-800 active" id="supply-approve-notes-tab" data-bs-toggle="tab" href="#supply-approve-notes" role="tab">${esc(I18N.invoiceNote)}</a>
+                    </li>
+                    <li class="nav-item" role="presentation">
+                        <a class="nav-link justify-content-center text-active-gray-800" id="supply-approve-attachments-tab" data-bs-toggle="tab" href="#supply-approve-attachments" role="tab">${esc(I18N.attachments)}</a>
+                    </li>
+                </ul>
+                </div>
+                <div class="tab-content">
+                    <div class="card-body p-0 tab-pane fade show active" id="supply-approve-notes" role="tabpanel">
+                        <textarea class="form-control form-control-solid mb-3" rows="5" id="action-invoice-note"></textarea>
+                        <label class="fs-6 fw-semibold mb-2">${esc(I18N.additionalNotes)}</label>
+                        <textarea class="form-control form-control-solid" rows="2" id="action-additional-notes"></textarea>
+                    </div>
+                    <div class="card-body p-0 tab-pane fade" id="supply-approve-attachments" role="tabpanel">
+                        <div class="row row-cols-lg-12 my-3 g-10">
+                            <div class="col-12">
+                                <div class="dropzone dz-clickable py-11" style="padding: 8px 1.75rem;" id="supply-approve-dropzone">
+                                    <div class="dz-message needsclick">
+                                        <i class="ki-outline ki-file-up fs-2hx text-primary mx-2"></i>
+                                        <div class="ms-4" style="text-align: justify">
+                                            <h3 class="dfs-5 fw-bold text-gray-900 mb-1 fs-6">${esc(I18N.uploadAttachment)}</h3>
+                                            <span id="supply-approve-upload-hint" class="fw-semibold fs-6 text-muted">${esc(I18N.uploadFile)}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <input type="file" id="supply-approve-file" name="attachment" style="display: none;">
+                        </div>
+                    </div>
+                </div>`;
+            bindApproveAttachments();
+            initTooltips(body);
             return;
         }
         if (mode === 'ship') {
@@ -717,6 +973,7 @@
                 }).join('')}
                 </tbody></table></div>`;
         }
+        initTooltips(body);
     }
 
     async function confirmAction() {
@@ -734,6 +991,8 @@
             let json = {};
             if (mode === 'cancel') {
                 json = { reason: document.getElementById('action-cancel-reason')?.value || null };
+            } else if (mode === 'submit') {
+                json = {};
             } else if (mode === 'approve') {
                 const approvals = [];
                 document.querySelectorAll('#action-panel-body tr[data-line-id]').forEach((tr) => {
@@ -743,7 +1002,11 @@
                         reason: tr.querySelector('.action-approved-reason')?.value || null,
                     });
                 });
-                json = { approvals };
+                json = {
+                    approvals,
+                    invoice_note: document.getElementById('action-invoice-note')?.value || null,
+                    additionalNotes: document.getElementById('action-additional-notes')?.value || null,
+                };
             } else if (mode === 'ship') {
                 const shipments = [];
                 document.querySelectorAll('#action-panel-body tr[data-line-id]').forEach((tr) => {
@@ -792,6 +1055,7 @@
     if (AUTO_ACTION) {
         openActionPanel(AUTO_ACTION);
     }
+    initTooltips(document);
 })();
 </script>
 @endsection
