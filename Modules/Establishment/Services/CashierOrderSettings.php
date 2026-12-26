@@ -8,7 +8,7 @@ use Modules\General\Models\Setting;
 
 /**
  * Company-wide cashier order/queue numbering policy.
- * Persistence only — operational sequence generation is not wired yet.
+ * Operational allocation lives in CashierOrderNumberAllocator.
  */
 final class CashierOrderSettings
 {
@@ -56,6 +56,7 @@ final class CashierOrderSettings
 
             'apply_dining_prefixes' => false,
             'dining_type_prefixes' => [],
+            'service_type_prefixes' => [],
             'terminals' => [],
         ];
     }
@@ -85,6 +86,76 @@ final class CashierOrderSettings
         );
 
         return $normalized;
+    }
+
+    /**
+     * Payload consumed by cashier / kitchen / queue apps.
+     *
+     * @return array<string, mixed>
+     */
+    public static function apiPayload(?int $deviceId = null, ?int $establishmentId = null): array
+    {
+        $settings = self::get();
+        $device = null;
+        if ($deviceId) {
+            $device = \Modules\Establishment\Models\EstPos::query()
+                ->where('type', 'cashier')
+                ->find($deviceId);
+        }
+
+        $terminal = null;
+        if ($device) {
+            $saved = $settings['terminals'][(string) $device->id] ?? null;
+            $terminal = [
+                'device_id' => (int) $device->id,
+                'name' => (string) $device->name,
+                'ref' => (string) $device->ref,
+                'establishment_id' => (int) $device->establishment_id,
+                'enabled' => is_array($saved) ? (bool) ($saved['enabled'] ?? true) : true,
+                'prefix' => is_array($saved) ? (string) ($saved['prefix'] ?? '') : '',
+                'range_from' => is_array($saved) ? (int) ($saved['range_from'] ?? 1) : 1,
+                'range_to' => is_array($saved) ? (int) ($saved['range_to'] ?? 500) : 500,
+            ];
+        }
+
+        $serviceTypes = [];
+        $diningTypes = [];
+        try {
+            $serviceTypes = \Modules\Product\Models\TypesOfService::query()
+                ->orderBy('id')
+                ->get(['id', 'name_ar', 'name_en'])
+                ->map(fn ($row) => [
+                    'id' => (int) $row->id,
+                    'name_ar' => $row->name_ar,
+                    'name_en' => $row->name_en,
+                    'prefix' => $settings['service_type_prefixes'][(string) $row->id] ?? '',
+                ])
+                ->all();
+            $diningTypes = \Modules\Product\Models\DiningType::query()
+                ->orderBy('id')
+                ->get(['id', 'name_ar', 'name_en'])
+                ->map(fn ($row) => [
+                    'id' => (int) $row->id,
+                    'name_ar' => $row->name_ar,
+                    'name_en' => $row->name_en,
+                    'prefix' => $settings['dining_type_prefixes'][(string) $row->id] ?? '',
+                ])
+                ->all();
+        } catch (\Throwable) {
+            $serviceTypes = [];
+            $diningTypes = [];
+        }
+
+        return [
+            'operational' => true,
+            'timezone' => CashierOrderNumberAllocator::TIMEZONE,
+            'settings' => $settings,
+            'terminal' => $terminal,
+            'establishment_id' => $establishmentId,
+            'invoice_ref_unchanged' => true,
+            'service_types' => $serviceTypes,
+            'dining_types' => $diningTypes,
+        ];
     }
 
     /**
@@ -134,6 +205,7 @@ final class CashierOrderSettings
 
         $merged['apply_dining_prefixes'] = self::bool($merged['apply_dining_prefixes']);
         $merged['dining_type_prefixes'] = self::normalizeDiningPrefixes($input['dining_type_prefixes'] ?? $merged['dining_type_prefixes']);
+        $merged['service_type_prefixes'] = self::normalizeDiningPrefixes($input['service_type_prefixes'] ?? $merged['service_type_prefixes']);
         $merged['terminals'] = self::normalizeTerminals($input['terminals'] ?? $merged['terminals']);
 
         return $merged;

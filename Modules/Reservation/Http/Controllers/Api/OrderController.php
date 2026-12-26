@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Schema;
 use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Employee\Models\Employee;
 use Modules\Establishment\Models\Establishment;
+use Modules\Establishment\Services\CashierOrderNumberAllocator;
 use Modules\General\Models\Tax;
 use Modules\General\Models\Transaction;
 use Modules\General\Models\TransactionSellLine;
@@ -152,9 +153,16 @@ class OrderController extends Controller
                     'payment_status' => $isNewRequestPaid ? 'paid' : 'due',
                     'order_type' => $request->order_type ?? 1,
                     'local_id' => 'table_order',
+                    'device_id' => $request->input('device_id'),
+                    'shift_number' => $request->input('shift_id'),
                 ]);
 
                 $this->saveOrderItems($transaction, $request->items);
+                try {
+                    CashierOrderNumberAllocator::assignToTableOrder($request, $transaction);
+                } catch (\Throwable $e) {
+                    report($e);
+                }
                 $wasCreated = true;
             }
 
@@ -192,11 +200,14 @@ class OrderController extends Controller
                 $this->posOrders->orderUpdated($transaction);
             }
 
+            $transaction->refresh();
+
             return response()->json([
                 'status' => true,
                 'message' => $isNewRequestPaid ? 'Order paid successfully' : 'Order saved',
                 'order_id' => $transaction->id,
                 'order_no' => $transaction->ref_no,
+                'cashier_order' => CashierOrderNumberAllocator::payloadFromRecord($transaction),
             ]);
         } catch (Exception $e) {
             DB::rollBack();
@@ -220,6 +231,11 @@ class OrderController extends Controller
 
             // تحديث حالة الطلب للإلغاء
             $order->update(['order_status' => 'canceled']);
+            try {
+                CashierOrderNumberAllocator::recycleTableOrder($order);
+            } catch (\Throwable $e) {
+                report($e);
+            }
 
             // تصفير الطاولة
             $table = Table::find($order->table_id);
@@ -376,6 +392,9 @@ class OrderController extends Controller
                 'total_tax' => (float) $order->tax_amount,
                 'total_paid' => (float) $order->final_total,
                 'note' => $order->description,
+                'cashier_order' => CashierOrderNumberAllocator::payloadFromRecord($order),
+                'display_number' => $order->cashier_display_no ?? null,
+                'kitchen_number' => $order->cashier_kitchen_no ?? null,
                 'items' => $parentItems->map(function ($mainItem) use ($allLines) {
                     $subItems = $allLines->where('parent_id', $mainItem->id);
 

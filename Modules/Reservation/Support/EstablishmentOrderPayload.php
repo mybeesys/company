@@ -112,6 +112,6 @@ class EstablishmentOrderPayload
             'invoice_id' => $order->id,
             'items' => $items,
             'updated_at' => $order->updated_at?->toIso8601String(),
-        ];
+        ] + \Modules\Establishment\Services\CashierOrderNumberAllocator::surfaceFields($order);
     }
 }

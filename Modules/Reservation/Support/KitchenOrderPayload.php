@@ -294,7 +294,7 @@ class KitchenOrderPayload
             'total_paid' => (float) $order->final_total,
             'note' => $order->description,
             'items' => $items,
-        ];
+        ] + \Modules\Establishment\Services\CashierOrderNumberAllocator::surfaceFields($order);
     }
 
     /**

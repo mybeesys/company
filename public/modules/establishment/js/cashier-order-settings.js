@@ -128,7 +128,7 @@
         if (!form.querySelector('[data-toggle-dining]:checked')) {
             return '';
         }
-        const input = form.querySelector('[name^="dining_type_prefixes["]');
+        const input = form.querySelector('[name^="service_type_prefixes["]') || form.querySelector('[name^="dining_type_prefixes["]');
         return input && input.value ? input.value : 'D';
     }
 

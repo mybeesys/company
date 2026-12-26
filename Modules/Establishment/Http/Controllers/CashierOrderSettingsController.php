@@ -9,6 +9,7 @@ use Modules\Establishment\Http\Requests\UpdateCashierOrderSettingsRequest;
 use Modules\Establishment\Models\EstPos;
 use Modules\Establishment\Services\CashierOrderSettings;
 use Modules\Product\Models\DiningType;
+use Modules\Product\Models\TypesOfService;
 
 class CashierOrderSettingsController extends Controller
 {
@@ -23,6 +24,7 @@ class CashierOrderSettingsController extends Controller
             'preview' => CashierOrderSettings::preview($settings, $this->previewContext($settings, $cashierDevices)),
             'cashierDevices' => $cashierDevices,
             'diningTypes' => DiningType::query()->orderBy('name_ar')->get(['id', 'name_ar', 'name_en']),
+            'serviceTypes' => TypesOfService::query()->orderBy('name_ar')->get(['id', 'name_ar', 'name_en']),
         ]);
     }
 
