@@ -209,14 +209,43 @@
             <label class="form-check-label fw-semibold">{{ $t('apply_dining') }}</label>
         </div>
         <div data-dining-fields>
-            @if ($diningTypes->isEmpty())
+            @php
+                $serviceTypes = $serviceTypes ?? collect();
+            @endphp
+            @if ($serviceTypes->isNotEmpty())
+                <div class="fw-semibold mb-3">{{ $t('service_types') }}</div>
+                <div class="table-responsive mb-5">
+                    <table class="table table-row-bordered align-middle gs-0 gy-3 mb-0">
+                        <thead>
+                            <tr class="fw-bold text-muted">
+                                <th>{{ $t('service_types') }}</th>
+                                <th class="w-150px">{{ $t('dining_prefix') }}</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($serviceTypes as $type)
+                                <tr>
+                                    <td>{{ $locale === 'ar' ? $type->name_ar : ($type->name_en ?: $type->name_ar) }}</td>
+                                    <td>
+                                        <input type="text" maxlength="8" class="form-control form-control-solid form-control-sm" dir="ltr"
+                                            name="service_type_prefixes[{{ $type->id }}]"
+                                            value="{{ $s['service_type_prefixes'][(string) $type->id] ?? $s['service_type_prefixes'][$type->id] ?? '' }}">
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+            @if ($diningTypes->isEmpty() && $serviceTypes->isEmpty())
                 <div class="text-muted fs-7">{{ $t('dining_none') }}</div>
-            @else
+            @elseif ($diningTypes->isNotEmpty())
+                <div class="fw-semibold mb-3">{{ $t('dining_types') }}</div>
                 <div class="table-responsive">
                     <table class="table table-row-bordered align-middle gs-0 gy-3 mb-0">
                         <thead>
                             <tr class="fw-bold text-muted">
-                                <th>{{ $t('dining') }}</th>
+                                <th>{{ $t('dining_types') }}</th>
                                 <th class="w-150px">{{ $t('dining_prefix') }}</th>
                             </tr>
                         </thead>

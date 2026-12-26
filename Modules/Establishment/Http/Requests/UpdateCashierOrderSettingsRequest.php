@@ -49,6 +49,8 @@ class UpdateCashierOrderSettingsRequest extends FormRequest
             'apply_dining_prefixes' => ['nullable'],
             'dining_type_prefixes' => ['nullable', 'array'],
             'dining_type_prefixes.*' => ['nullable', 'string', 'max:8'],
+            'service_type_prefixes' => ['nullable', 'array'],
+            'service_type_prefixes.*' => ['nullable', 'string', 'max:8'],
             'terminals' => ['nullable', 'array'],
             'terminals.*.enabled' => ['nullable'],
             'terminals.*.prefix' => ['nullable', 'string', 'max:8'],

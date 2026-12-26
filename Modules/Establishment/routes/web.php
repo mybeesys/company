@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Establishment\Http\Controllers\CashierCatalogSettingsController;
 use Modules\Establishment\Http\Controllers\CashierOrderSettingsController;
+use Modules\Establishment\Http\Controllers\PosSettingsController;
 use Modules\Establishment\Http\Controllers\CompanyController;
 use Modules\Establishment\Http\Controllers\DeviceController;
 use Modules\Establishment\Http\Controllers\EstablishmentController;
@@ -49,6 +50,21 @@ Route::middleware([
             Route::patch('/service-fees', 'updateServiceFees')
                 ->middleware($perm(EstablishmentPermissions::ESTABLISHMENT_UPDATE))
                 ->name('service-fees.update');
+        });
+
+        Route::controller(PosSettingsController::class)->prefix('settings')->name('pos-settings.')->group(function () use ($perm) {
+            Route::get('/pos', 'edit')
+                ->middleware($perm(EstablishmentPermissions::ESTABLISHMENT_UPDATE))
+                ->name('edit');
+            Route::patch('/pos', 'update')
+                ->middleware($perm(EstablishmentPermissions::ESTABLISHMENT_UPDATE))
+                ->name('update');
+            Route::post('/pos/days/open', 'openDay')
+                ->middleware($perm(EstablishmentPermissions::ESTABLISHMENT_UPDATE))
+                ->name('days.open');
+            Route::post('/pos/days/close', 'closeDay')
+                ->middleware($perm(EstablishmentPermissions::ESTABLISHMENT_UPDATE))
+                ->name('days.close');
         });
 
         Route::controller(CashierOrderSettingsController::class)->prefix('settings')->name('cashier-settings.')->group(function () use ($perm) {

@@ -8,7 +8,7 @@
 @section('title', $t('page_title'))
 @section('css')
     @parent
-    <link rel="stylesheet" href="{{ url('modules/establishment/css/cashier-order-settings.css') }}?v=20261013">
+    <link rel="stylesheet" href="{{ url('modules/establishment/css/cashier-order-settings.css') }}?v=20261227">
 @endsection
 
 @section('content')
@@ -35,7 +35,7 @@
 
             <div class="row g-5">
                 <div class="col-xl-8">
-                    @include('establishment::settings.partials.cashier-orders-form', ['s' => $s, 't' => $t])
+                    @include('establishment::settings.partials.cashier-orders-form', ['s' => $s, 't' => $t, 'diningTypes' => $diningTypes, 'serviceTypes' => $serviceTypes, 'cashierDevices' => $cashierDevices])
                     <div class="mt-5">
                         <x-form.form-buttons cancelUrl="{{ url('/settings/cashier-payment-methods') }}" id="cashier_order_settings_form" />
                     </div>
@@ -50,5 +50,5 @@
 
 @section('script')
     @parent
-    <script src="{{ url('modules/establishment/js/cashier-order-settings.js') }}?v=20261013"></script>
+    <script src="{{ url('modules/establishment/js/cashier-order-settings.js') }}?v=20261227"></script>
 @endsection

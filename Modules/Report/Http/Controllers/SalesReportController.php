@@ -9,11 +9,14 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Maatwebsite\Excel\Facades\Excel;
 use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Employee\Models\Employee;
 use Modules\Establishment\Models\Establishment;
 use Modules\Establishment\Models\EstPos;
+use Modules\Establishment\Services\PosBusinessDayService;
+use Modules\Establishment\Services\PosSettings;
 use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Http\Controllers\TransactionController;
 use Modules\General\Models\CashRegister;
@@ -2343,6 +2346,34 @@ class SalesReportController extends Controller
                         ? Carbon::parse($createdAt)->format('d/m/Y h:i A')
                         : '—';
                 })
+                ->addColumn('business_date', function ($row) {
+                    $stamped = data_get($row, 'business_date');
+                    if ($stamped) {
+                        return Carbon::parse($stamped)->toDateString();
+                    }
+                    $createdAt = data_get($row, 'created_at');
+                    if (! $createdAt) {
+                        return '—';
+                    }
+
+                    return PosBusinessDayService::resolveBusinessDate(
+                        Carbon::parse($createdAt),
+                        (int) data_get($row, 'establishment_id')
+                    );
+                })
+                ->addColumn('shift_hours', function ($row) {
+                    $createdAt = data_get($row, 'created_at');
+                    if (! $createdAt) {
+                        return '—';
+                    }
+                    $closedAt = data_get($row, 'closed_at');
+                    $hours = PosBusinessDayService::hoursBetween(
+                        Carbon::parse($createdAt),
+                        $closedAt ? Carbon::parse($closedAt) : null
+                    );
+
+                    return PosBusinessDayService::formatHours($hours);
+                })
                 ->editColumn('closed_at', function ($row) {
                     $closedAt = data_get($row, 'closed_at');
 
@@ -2392,17 +2423,23 @@ class SalesReportController extends Controller
                 ->orderColumn('location_name', 'location_name $1')
                 ->orderColumn('user_name', 'user_name $1')
                 ->rawColumns(['status', 'total_card_payment', 'total_cheque_payment', 'total_cash_payment', 'total_bank_transfer_payment', 'total', 'action', 'closed_at'])
+                ->with(['summary' => $this->registerReportSummary()])
                 ->make(true);
         }
 
         $users = Employee::pluck('name', 'id');
         $payment_types = [];
+        $branches = Establishment::query()->notMain()->orderBy('name')->get(['id', 'name', 'name_en']);
+        $posSettings = PosSettings::get();
+        $summary = $this->registerReportSummary();
 
-        return view('report::report.register_report', compact('users', 'payment_types'));
+        return view('report::report.register_report', compact('users', 'payment_types', 'branches', 'posSettings', 'summary'));
     }
 
     public function registerReport($start_date = null, $end_date = null, $user_id = null)
     {
+        $hasBusinessDate = Schema::hasColumn('cash_registers', 'business_date');
+
         $registers = CashRegister::query()
             ->join(
                 'emp_employees as u',
@@ -2430,6 +2467,9 @@ class SalesReportController extends Controller
                 'cash_registers.status',
                 'cash_registers.created_at',
                 'cash_registers.closed_at',
+                $hasBusinessDate
+                    ? 'cash_registers.business_date'
+                    : DB::raw('NULL as business_date'),
 
                 DB::raw("CONCAT(
                     COALESCE(u.name, ''),
@@ -2453,12 +2493,78 @@ class SalesReportController extends Controller
             $registers->where('cash_registers.status', request()->input('register_status'));
         }
 
-        if (! empty($start_date) && ! empty($end_date)) {
+        if (! empty(request()->input('establishment_id'))) {
+            $registers->where('cash_registers.establishment_id', request()->input('establishment_id'));
+        }
+
+        $businessFrom = request()->input('business_date_from');
+        $businessTo = request()->input('business_date_to');
+        if (! empty($businessFrom) || ! empty($businessTo)) {
+            $from = $businessFrom ?: $businessTo;
+            $to = $businessTo ?: $businessFrom;
+            [$windowStart] = PosBusinessDayService::windowForBusinessDate((string) $from);
+            [, $windowEnd] = PosBusinessDayService::windowForBusinessDate((string) $to);
+            if ($hasBusinessDate) {
+                $registers->where(function ($query) use ($from, $to, $windowStart, $windowEnd) {
+                    $query->where(function ($inner) use ($from, $to) {
+                        $inner->whereNotNull('cash_registers.business_date')
+                            ->whereDate('cash_registers.business_date', '>=', $from)
+                            ->whereDate('cash_registers.business_date', '<=', $to);
+                    })->orWhere(function ($inner) use ($windowStart, $windowEnd) {
+                        $inner->whereNull('cash_registers.business_date')
+                            ->where('cash_registers.created_at', '>=', $windowStart)
+                            ->where('cash_registers.created_at', '<', $windowEnd);
+                    });
+                });
+            } else {
+                $registers->where('cash_registers.created_at', '>=', $windowStart)
+                    ->where('cash_registers.created_at', '<', $windowEnd);
+            }
+        } elseif (! empty($start_date) && ! empty($end_date)) {
             $registers->whereDate('cash_registers.created_at', '>=', $start_date)
                 ->whereDate('cash_registers.created_at', '<=', $end_date);
         }
 
         return $registers;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function registerReportSummary(): array
+    {
+        $rows = $this->registerReport(
+            request()->input('start_date'),
+            request()->input('end_date'),
+            request()->input('user_id')
+        )->get();
+
+        $hours = 0.0;
+        foreach ($rows as $row) {
+            if (! $row->created_at) {
+                continue;
+            }
+            $hours += PosBusinessDayService::hoursBetween(
+                Carbon::parse($row->created_at),
+                $row->closed_at ? Carbon::parse($row->closed_at) : null
+            );
+        }
+
+        $businessFrom = request()->input('business_date_from');
+        $businessTo = request()->input('business_date_to') ?: $businessFrom;
+        $establishmentId = (int) request()->input('establishment_id', 0);
+        $dayHours = null;
+        if ($businessFrom && $businessFrom === $businessTo && $establishmentId > 0) {
+            $dayHours = PosBusinessDayService::daySnapshot($establishmentId, (string) $businessFrom)['hours'];
+        }
+
+        return [
+            'shifts_count' => $rows->count(),
+            'open_shifts' => $rows->where('status', 'open')->count(),
+            'closed_shifts' => $rows->where('status', 'close')->count(),
+            'shift_hours' => PosBusinessDayService::formatHours($hours),
+            'day_hours' => $dayHours !== null ? PosBusinessDayService::formatHours((float) $dayHours) : null,
+        ];
     }
 
     protected function resolveRegisterDetailsViewData(int|string $id): array

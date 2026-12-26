@@ -86,4 +86,13 @@ final class CashierOrderSettingsTest extends TestCase
         $this->assertSame('daily', $normalized['reset_policy']);
         $this->assertArrayNotHasKey('hack', $normalized);
     }
+
+    public function test_normalize_keeps_service_type_prefixes(): void
+    {
+        $normalized = CashierOrderSettings::normalize([
+            'service_type_prefixes' => ['1' => 'محلي', '2' => 'S-1', 'x' => 'Z'],
+        ]);
+
+        $this->assertSame(['1' => 'محلي', '2' => 'S1'], $normalized['service_type_prefixes']);
+    }
 }

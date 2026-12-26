@@ -12,6 +12,7 @@ use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Employee\Models\Employee;
 use Modules\Establishment\Models\Establishment;
 use Modules\Establishment\Models\EstPos;
+use Modules\Establishment\Services\CashierOrderNumberAllocator;
 use Modules\Establishment\Services\EstablishmentInternalConsumptionTypeResolver;
 use Modules\Establishment\Services\EstablishmentPaymentAccountResolver;
 use Modules\Franchise\Support\FranchiseDataAccess;
@@ -237,6 +238,13 @@ class SellApiController extends Controller
                 ]),
                 ['ref_no' => $ref_no]
             ));
+
+            $cashierOrder = null;
+            try {
+                $cashierOrder = CashierOrderNumberAllocator::assignToSale($request, $transaction);
+            } catch (\Throwable $e) {
+                report($e);
+            }
 
             if (! $isInternalConsumption && (int) ($transaction->contact_id ?? 0) > 0) {
                 $saleContact = Contact::query()->find((int) $transaction->contact_id);
@@ -469,7 +477,13 @@ class SellApiController extends Controller
                 $this->kitchen->orderCreated($transaction, 'pos');
             }
 
-            return response()->json(['message' => 'Added successfully'], 200);
+            return response()->json([
+                'message' => 'Added successfully',
+                'id' => (int) $transaction->id,
+                'ref_no' => (string) $transaction->ref_no,
+                'invoice_no' => $transaction->invoice_no,
+                'cashier_order' => $cashierOrder,
+            ], 200);
         } catch (Exception $e) {
             DB::rollBack();
 

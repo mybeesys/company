@@ -330,6 +330,8 @@ return [
         'api/orders' => 'cashier_pos',
         'api/update-orders' => 'cashier_pos',
         'api/types-of-service' => 'cashier_pos',
+        'api/cashier-order-settings' => ['cashier_pos', 'kitchen_app'],
+        'api/cashier-orders/search' => ['cashier_pos', 'kitchen_app'],
         'api/update-item-status' => 'cashier_pos',
         'api/update-order-status' => 'cashier_pos',
         'api/order' => 'electronic_menu',
