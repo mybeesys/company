@@ -7,6 +7,7 @@ use Exception;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Modules\Establishment\Services\PosBusinessDayService;
 use Modules\General\Models\CashRegister;
 
 class CashRegisterApiController extends Controller
@@ -46,6 +47,11 @@ class CashRegisterApiController extends Controller
             'shift_number' => $request->shift_number,
             'created_at' => $request->created_at,
         ]);
+        try {
+            PosBusinessDayService::stampRegister($register);
+        } catch (\Throwable $e) {
+            report($e);
+        }
         if (! empty($initial_amount)) {
             $register->cash_register_transactions()->create([
                 'amount' => $initial_amount,

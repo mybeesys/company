@@ -223,6 +223,8 @@ class UserActivityPresenter
             // كاشير / نقاط البيع
             'cashier-payment-methods' => 'menuItemLang.cashier_payment_methods',
             'cashier-orders' => 'menuItemLang.cashier_order_settings',
+            'settings/pos' => 'menuItemLang.pos_settings',
+            'pos-settings.' => 'menuItemLang.pos_settings',
             'cashier-service-fees' => 'menuItemLang.cashier_service_fees',
             'internal-consumption' => 'menuItemLang.internal_consumption_types',
             'cashier-settings.' => 'employee::activity.area_cashier',

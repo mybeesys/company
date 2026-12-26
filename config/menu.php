@@ -477,6 +477,11 @@ return [
                 'url' => 'settings/cashier-orders',
                 'permission' => 'establishments.establishment.update',
             ],
+            [
+                'name' => 'pos_settings',
+                'url' => 'settings/pos',
+                'permission' => 'establishments.establishment.update',
+            ],
             /*      [
                 'name' => 'devices',
                 'url' => 'devices',

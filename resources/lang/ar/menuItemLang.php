@@ -97,6 +97,7 @@ return [
     'internal_consumption_types' => 'مصروف الاستهلاك الداخلي للكاشير',
     'cashier_service_fees' => 'رسوم الخدمات',
     'cashier_order_settings' => 'إعدادات طلبات الكاشير',
+    'pos_settings' => 'إعدادات نقاط البيع',
     'taxes' => 'الضرائب',
 
     'quotations' => 'عروض الأسعار',
