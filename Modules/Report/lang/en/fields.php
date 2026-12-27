@@ -83,7 +83,7 @@ return [
     'shifts_count' => 'Shifts',
     'open_shifts_count' => 'Open shifts',
     'closed_shifts_count' => 'Closed shifts',
-    'business_day_hint' => 'The business day follows POS settings. If none are saved, the day closes at midnight.',
+    'business_day_hint' => 'The business day follows POS settings. If none are saved, the day closes at 04:00.',
     'open_time' => 'Open Time',
     'close_time' => 'Close Time',
     'location' => 'Location',

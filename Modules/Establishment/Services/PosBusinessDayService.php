@@ -85,7 +85,7 @@ final class PosBusinessDayService
     public static function openDay(int $establishmentId, int $userId, ?string $businessDate = null, ?string $notes = null): array
     {
         if (! self::daysTableReady()) {
-            return ['ok' => false, 'message' => __('establishment::pos-settings.days_table_missing')];
+            return ['ok' => false, 'code' => 'days_table_missing', 'message' => __('establishment::pos-settings.days_table_missing')];
         }
 
         $open = PosBusinessDay::query()
@@ -93,7 +93,7 @@ final class PosBusinessDayService
             ->where('status', 'open')
             ->first();
         if ($open) {
-            return ['ok' => false, 'message' => __('establishment::pos-settings.day_already_open')];
+            return ['ok' => false, 'code' => 'day_already_open', 'message' => __('establishment::pos-settings.day_already_open')];
         }
 
         $date = $businessDate ?: self::businessDateFor(now());
@@ -102,7 +102,7 @@ final class PosBusinessDayService
             ->whereDate('business_date', $date)
             ->first();
         if ($existing) {
-            return ['ok' => false, 'message' => __('establishment::pos-settings.day_already_recorded')];
+            return ['ok' => false, 'code' => 'day_already_recorded', 'message' => __('establishment::pos-settings.day_already_recorded')];
         }
 
         $day = PosBusinessDay::query()->create([
@@ -114,7 +114,7 @@ final class PosBusinessDayService
             'notes' => $notes,
         ]);
 
-        return ['ok' => true, 'message' => __('establishment::pos-settings.day_opened'), 'day' => $day];
+        return ['ok' => true, 'code' => 'day_opened', 'message' => __('establishment::pos-settings.day_opened'), 'day' => $day];
     }
 
     /**
@@ -123,7 +123,7 @@ final class PosBusinessDayService
     public static function closeDay(int $establishmentId, int $userId, ?string $notes = null): array
     {
         if (! self::daysTableReady()) {
-            return ['ok' => false, 'message' => __('establishment::pos-settings.days_table_missing')];
+            return ['ok' => false, 'code' => 'days_table_missing', 'message' => __('establishment::pos-settings.days_table_missing')];
         }
 
         $day = PosBusinessDay::query()
@@ -131,7 +131,7 @@ final class PosBusinessDayService
             ->where('status', 'open')
             ->first();
         if (! $day) {
-            return ['ok' => false, 'message' => __('establishment::pos-settings.no_open_day')];
+            return ['ok' => false, 'code' => 'no_open_day', 'message' => __('establishment::pos-settings.no_open_day')];
         }
 
         $openShifts = CashRegister::query()
@@ -148,11 +148,64 @@ final class PosBusinessDayService
 
         return [
             'ok' => true,
+            'code' => $openShifts > 0 ? 'day_closed_with_open_shifts' : 'day_closed',
             'message' => $openShifts > 0
                 ? __('establishment::pos-settings.day_closed_with_open_shifts', ['count' => $openShifts])
                 : __('establishment::pos-settings.day_closed'),
             'day' => $day->fresh(),
             'open_shifts' => $openShifts,
+        ];
+    }
+
+    /**
+     * Cashier / dashboard payload for the current business day.
+     *
+     * @return array<string, mixed>
+     */
+    public static function apiPayload(int $establishmentId = 0): array
+    {
+        $settings = PosSettings::get();
+        $businessDate = self::businessDateFor(now(), $settings);
+        [$windowStart, $windowEnd] = self::windowForBusinessDate($businessDate, $settings);
+
+        $openDay = null;
+        $snapshot = null;
+        if ($establishmentId > 0 && self::daysTableReady()) {
+            $openDay = PosBusinessDay::query()
+                ->where('establishment_id', $establishmentId)
+                ->where('status', 'open')
+                ->first();
+            if ($openDay) {
+                $businessDate = $openDay->business_date->toDateString();
+                [$windowStart, $windowEnd] = self::windowForBusinessDate($businessDate, $settings);
+            }
+            $snapshot = self::daySnapshot($establishmentId, $businessDate);
+        }
+
+        return [
+            'timezone' => $settings['timezone'],
+            'day_start_time' => $settings['day_start_time'],
+            'day_end_time' => $settings['day_end_time'],
+            'configured' => PosSettings::configured(),
+            'establishment_id' => $establishmentId > 0 ? $establishmentId : null,
+            'business_date' => $businessDate,
+            'window_start' => $windowStart->format('Y-m-d H:i:s'),
+            'window_end' => $windowEnd->format('Y-m-d H:i:s'),
+            'day_open' => $openDay !== null,
+            'day' => $openDay ? [
+                'id' => (int) $openDay->id,
+                'business_date' => $openDay->business_date->toDateString(),
+                'status' => (string) $openDay->status,
+                'opened_at' => optional($openDay->opened_at)?->timezone($settings['timezone'])->format('Y-m-d H:i:s'),
+                'closed_at' => optional($openDay->closed_at)?->timezone($settings['timezone'])->format('Y-m-d H:i:s'),
+            ] : null,
+            'summary' => $snapshot ? [
+                'hours' => self::formatHours((float) $snapshot['hours']),
+                'shift_count' => (int) $snapshot['shift_count'],
+                'open_shifts' => (int) $snapshot['open_shifts'],
+                'closed_shifts' => (int) $snapshot['closed_shifts'],
+            ] : null,
+            'cashier_shift_unchanged' => true,
         ];
     }
 

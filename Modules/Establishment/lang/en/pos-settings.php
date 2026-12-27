@@ -2,14 +2,14 @@
 
 return [
     'page_title' => 'POS settings',
-    'page_hint' => 'Set when the business day starts and ends. If left at the default, the day closes at midnight. Cashier shift open/close stays unchanged.',
+    'page_hint' => 'Set when the business day starts and ends. The default runs from 04:00 until 04:00 the next morning. Cashier shift open/close stays unchanged.',
 
     'window' => 'Business day window',
     'window_hint' => 'Example: start 07:00 and end 02:00 means sales after midnight until 2 AM still belong to the previous business day.',
     'day_start_time' => 'Day start',
     'day_end_time' => 'Day end',
     'timezone' => 'Timezone',
-    'default_notice' => 'No POS settings saved yet. The current day runs from midnight to midnight.',
+    'default_notice' => 'No POS settings saved yet. The current day runs from 04:00 until 04:00 the next morning.',
     'crosses_midnight' => 'This window crosses midnight, so the day ends on the next morning.',
     'same_day_window' => 'This window stays within the same calendar date.',
 

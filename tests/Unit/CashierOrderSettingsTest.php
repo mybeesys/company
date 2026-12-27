@@ -95,4 +95,50 @@ final class CashierOrderSettingsTest extends TestCase
 
         $this->assertSame(['1' => 'محلي', '2' => 'S1'], $normalized['service_type_prefixes']);
     }
+
+    public function test_merge_keeps_unsent_keys_and_updates_only_sent_fields(): void
+    {
+        $current = CashierOrderSettings::normalize([
+            'padding' => 3,
+            'reset_policy' => 'daily',
+            'terminals' => [
+                '12' => ['enabled' => true, 'prefix' => 'A', 'range_from' => 1, 'range_to' => 500],
+            ],
+        ]);
+
+        $merged = CashierOrderSettings::merge($current, [
+            'settings' => [
+                'padding' => 2,
+                'terminals' => [
+                    '12' => ['prefix' => 'B'],
+                ],
+            ],
+        ]);
+
+        $this->assertSame(2, $merged['padding']);
+        $this->assertSame('daily', $merged['reset_policy']);
+        $this->assertSame('B', $merged['terminals']['12']['prefix']);
+        $this->assertSame(500, $merged['terminals']['12']['range_to']);
+        $this->assertTrue($merged['enabled']);
+    }
+
+    public function test_merge_accepts_terminals_catalog_rows(): void
+    {
+        $current = CashierOrderSettings::normalize([
+            'padding' => 3,
+            'terminals' => [
+                '12' => ['enabled' => true, 'prefix' => 'A', 'range_from' => 1, 'range_to' => 500],
+            ],
+        ]);
+
+        $merged = CashierOrderSettings::merge($current, [
+            'terminals_catalog' => [
+                ['device_id' => 12, 'prefix' => 'C', 'enabled' => true],
+            ],
+        ]);
+
+        $this->assertSame('C', $merged['terminals']['12']['prefix']);
+        $this->assertSame(500, $merged['terminals']['12']['range_to']);
+        $this->assertSame(3, $merged['padding']);
+    }
 }

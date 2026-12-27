@@ -6,6 +6,8 @@ namespace Modules\Establishment\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
+use Modules\Establishment\Http\Requests\UpdateCashierOrderSettingsRequest;
 use Modules\Establishment\Services\CashierOrderNumberAllocator;
 use Modules\Establishment\Services\CashierOrderSettings;
 use Modules\Franchise\Support\FranchiseDataAccess;
@@ -22,8 +24,54 @@ class CashierOrderSettingsApiController extends Controller
         }
 
         return response()->json([
+            'ok' => true,
             'data' => CashierOrderSettings::apiPayload(
                 $request->filled('device_id') ? (int) $request->query('device_id') : null,
+                $establishmentId > 0 ? $establishmentId : null
+            ),
+        ]);
+    }
+
+    public function update(Request $request)
+    {
+        $establishmentId = (int) $request->input('establishment_id', $request->query('establishment_id', 0));
+        if ($establishmentId > 0) {
+            FranchiseDataAccess::assertCanAccessEstablishment($establishmentId);
+        }
+
+        if ($request->exists('settings') && ! is_array($request->input('settings'))) {
+            return response()->json([
+                'ok' => false,
+                'code' => 'settings_required',
+                'message' => app()->getLocale() === 'ar'
+                    ? 'أرسل كائن settings أو حقول الإعدادات.'
+                    : 'Send a settings object or the settings fields.',
+            ], 422);
+        }
+
+        $incoming = CashierOrderSettings::unwrapInput($request->all());
+        $validator = Validator::make($incoming, UpdateCashierOrderSettingsRequest::apiRules());
+        if ($validator->fails()) {
+            return response()->json([
+                'ok' => false,
+                'code' => 'settings_invalid',
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $merged = CashierOrderSettings::merge(CashierOrderSettings::get(), $incoming);
+        CashierOrderSettings::save($merged);
+
+        $deviceId = (int) $request->input('device_id', $request->query('device_id', 0));
+
+        return response()->json([
+            'ok' => true,
+            'message' => __('establishment::responses.updated_successfully', [
+                'name' => __('establishment::cashier-orders.page_title'),
+            ]),
+            'data' => CashierOrderSettings::apiPayload(
+                $deviceId > 0 ? $deviceId : null,
                 $establishmentId > 0 ? $establishmentId : null
             ),
         ]);

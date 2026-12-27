@@ -148,13 +148,88 @@ final class CashierOrderSettings
 
         return [
             'operational' => true,
+            'editable' => true,
             'timezone' => CashierOrderNumberAllocator::TIMEZONE,
             'settings' => $settings,
             'terminal' => $terminal,
+            'terminals_catalog' => self::terminalsCatalog($settings),
             'establishment_id' => $establishmentId,
             'invoice_ref_unchanged' => true,
             'service_types' => $serviceTypes,
             'dining_types' => $diningTypes,
+            'options' => self::apiOptions(),
+        ];
+    }
+
+    /**
+     * Merge a partial cashier/dashboard payload onto the saved policy.
+     * Missing keys keep their current values so a partial save cannot wipe the rest.
+     *
+     * @param  array<string, mixed>  $current
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public static function merge(array $current, array $input): array
+    {
+        $current = self::normalize($current);
+        $input = self::unwrapInput($input);
+
+        $merged = $current;
+        foreach (array_keys(self::defaults()) as $key) {
+            if (! array_key_exists($key, $input)) {
+                continue;
+            }
+            if (in_array($key, ['dining_type_prefixes', 'service_type_prefixes'], true)) {
+                $merged[$key] = self::mergePrefixMap($current[$key] ?? [], $input[$key]);
+                continue;
+            }
+            if ($key === 'terminals') {
+                $merged[$key] = self::mergeTerminals($current['terminals'] ?? [], $input['terminals']);
+                continue;
+            }
+            $merged[$key] = $input[$key];
+        }
+
+        return self::normalize($merged);
+    }
+
+    /**
+     * Accept a raw settings object, a `{ settings: ... }` wrapper, or a GET payload.
+     *
+     * @param  array<string, mixed>  $input
+     * @return array<string, mixed>
+     */
+    public static function unwrapInput(array $input): array
+    {
+        $payload = $input;
+        if (isset($input['settings']) && is_array($input['settings'])) {
+            $payload = $input['settings'];
+            if ((! isset($payload['terminals']) || $payload['terminals'] === []) && isset($input['terminals_catalog'])) {
+                $payload['terminals'] = self::catalogToTerminals($input['terminals_catalog']);
+            }
+        } elseif (isset($input['terminals_catalog']) && ! isset($input['terminals'])) {
+            $payload['terminals'] = self::catalogToTerminals($input['terminals_catalog']);
+        }
+
+        return $payload;
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    public static function apiOptions(): array
+    {
+        return [
+            'scope' => ['company', 'branch'],
+            'preset' => ['retail', 'qsr', 'multi_pos', 'custom'],
+            'system_id_mode' => ['internal', 'dated_serial'],
+            'reset_policy' => ['daily', 'shift', 'never'],
+            'shift_source' => ['register_shift', 'employee_schedule'],
+            'allocation' => ['central', 'prefix', 'range'],
+            'prefix_style' => ['letter', 'numeric', 'ref', 'custom'],
+            'separator' => ['-', '/', '.', ' ', ''],
+            'display_size' => ['normal', 'large', 'xlarge'],
+            'offline_policy' => ['refuse', 'terminal_prefix', 'local_temp'],
         ];
     }
 
@@ -292,6 +367,105 @@ final class CashierOrderSettings
         $collapsed = preg_replace('/(?:\s*'.$quoted.'\s*){2,}/u', $separator, $trimmed) ?? $trimmed;
 
         return trim($collapsed, $separator.' ');
+    }
+
+    /**
+     * @param  array<string, mixed>  $settings
+     * @return list<array<string, mixed>>
+     */
+    private static function terminalsCatalog(array $settings): array
+    {
+        try {
+            $devices = \Modules\Establishment\Models\EstPos::query()
+                ->with('establishment:id,name,name_en')
+                ->where('type', 'cashier')
+                ->orderBy('name')
+                ->get();
+        } catch (\Throwable) {
+            return [];
+        }
+
+        $rows = [];
+        foreach ($devices as $device) {
+            $saved = $settings['terminals'][(string) $device->id] ?? null;
+            $branch = $device->establishment;
+            $rows[] = [
+                'device_id' => (int) $device->id,
+                'name' => (string) $device->name,
+                'ref' => (string) $device->ref,
+                'establishment_id' => (int) $device->establishment_id,
+                'branch_name' => $branch?->name,
+                'branch_name_en' => $branch?->name_en,
+                'enabled' => is_array($saved) ? (bool) ($saved['enabled'] ?? true) : true,
+                'prefix' => is_array($saved) ? (string) ($saved['prefix'] ?? '') : '',
+                'range_from' => is_array($saved) ? (int) ($saved['range_from'] ?? 1) : 1,
+                'range_to' => is_array($saved) ? (int) ($saved['range_to'] ?? 500) : 500,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, mixed>  $current
+     * @return array<string, mixed>
+     */
+    private static function mergePrefixMap(array $current, mixed $incoming): array
+    {
+        if (! is_array($incoming)) {
+            return $current;
+        }
+
+        foreach ($incoming as $id => $prefix) {
+            $current[(string) $id] = $prefix;
+        }
+
+        return $current;
+    }
+
+    /**
+     * @param  array<string, mixed>  $current
+     * @return array<string, mixed>
+     */
+    private static function mergeTerminals(array $current, mixed $incoming): array
+    {
+        if (! is_array($incoming)) {
+            return $current;
+        }
+
+        foreach ($incoming as $id => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $key = isset($row['device_id']) ? (string) $row['device_id'] : (string) $id;
+            if ($key === '' || $key === '0') {
+                continue;
+            }
+            $existing = is_array($current[$key] ?? null) ? $current[$key] : [];
+            $current[$key] = array_replace($existing, $row);
+        }
+
+        return $current;
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    private static function catalogToTerminals(mixed $catalog): array
+    {
+        if (! is_array($catalog)) {
+            return [];
+        }
+
+        $out = [];
+        foreach ($catalog as $row) {
+            if (! is_array($row) || empty($row['device_id'])) {
+                continue;
+            }
+            $out[(string) $row['device_id']] = $row;
+        }
+
+        return $out;
     }
 
     /**
