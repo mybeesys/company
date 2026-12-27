@@ -21,6 +21,7 @@ Read docs/flutter-cashier-order-numbers-ar.md and implement:
 8) Search: GET /api/cashier-orders/search?q=&establishment_id=&date=YYYY-MM-DD
 9) Offline: follow settings.offline_policy exactly. After sync, replace any local number with the server cashier_order.
 10) Never send cashier_display_no as a replacement for ref_no. Never change invoice_number / INV handling.
+11) Cashier can edit the same company policy: POST or PATCH /api/cashier-order-settings/save. Send only changed fields, or the full settings object. After save, replace local settings with response data.settings.
 Follow every checklist item.
 ```
 
@@ -48,6 +49,12 @@ Follow every checklist item.
 - [ ] بعد المزامنة استبدل أي رقم محلي بـ `cashier_order` القادم من السيرفر
 - [ ] لا ترسل رقم العرض بدل `ref_no` ولا تغيّر مرتجع البيع (`parent_order_id` يبقى `local_id` الفاتورة)
 - [ ] استهلاك داخلي / إتلاف: السيرفر لا يصدر رقم طابور — لا تعرض رقم ضيف
+- [ ] شاشة إعدادات الكاشير: `GET /api/cashier-order-settings` ثم التعديل عبر `POST /api/cashier-order-settings/save`
+- [ ] أرسل الحقول المعدّلة فقط، أو كائن `settings` كاملاً. لا ترسل حقلاً فارغاً إلا إذا قصدت مسحه
+- [ ] نجاح الحفظ: HTTP 200 و`ok == true`. بعدها اعتمد `data.settings` من الرد
+- [ ] فشل الحفظ: HTTP 422 و`ok == false` واعرض `message`
+- [ ] بعد الحفظ أعد تطبيق سياسة الترقيم على الشاشة. لا تغيّر `ref_no` / INV
+- [ ] المطبخ يقرأ السياسة فقط. لا تعرض شاشة تعديل إعدادات الترقيم في تطبيق المطبخ
 
 ---
 
@@ -62,7 +69,8 @@ Follow every checklist item.
 | رقم المطبخ | `cashier_order.kitchen` | **جديد** | KDS |
 | المعرّف الداخلي للطلب | `cashier_order.system` | **جديد** | أرشيف/بحث، ليس رقم الفاتورة |
 
-الإعداد من الداشبورد: `http://{tenant}/settings/cashier-orders`
+الإعداد من الداشبورد: `http://{tenant}/settings/cashier-orders`  
+والكاشير يعدّل نفس السياسة عبر `POST /api/cashier-order-settings/save`. الحفظ من أي جهة يظهر للطرف الآخر.
 
 ---
 
@@ -76,8 +84,10 @@ GET /api/cashier-order-settings?establishment_id=3&device_id=12
 
 ```json
 {
+  "ok": true,
   "data": {
     "operational": true,
+    "editable": true,
     "timezone": "Asia/Riyadh",
     "invoice_ref_unchanged": true,
     "establishment_id": 3,
@@ -122,12 +132,112 @@ GET /api/cashier-order-settings?establishment_id=3&device_id=12
     ],
     "dining_types": [
       { "id": 2, "name_ar": "سفري", "name_en": "Takeout", "prefix": "" }
-    ]
+    ],
+    "terminals_catalog": [
+      {
+        "device_id": 12,
+        "name": "كاشير 1",
+        "ref": "POS1",
+        "establishment_id": 3,
+        "branch_name": "الفرع الرئيسي",
+        "branch_name_en": "Main",
+        "enabled": true,
+        "prefix": "A",
+        "range_from": 1,
+        "range_to": 500
+      }
+    ],
+    "options": {
+      "reset_policy": ["daily", "shift", "never"],
+      "allocation": ["central", "prefix", "range"],
+      "offline_policy": ["refuse", "terminal_prefix", "local_temp"]
+    }
   }
 }
 ```
 
 أعد الجلب إذا غيّر المدير الإعدادات ثم عاد الكاشير للواجهة. لا تعتمد على كاش قديم بعد تبديل الفرع.
+
+الحقول الجديدة `editable` و`terminals_catalog` و`options` إضافية. العملاء القدامى يتجاهلونها.
+
+---
+
+## 2-ب) تعديل السياسة من الكاشير
+
+نفس إعدادات `/settings/cashier-orders`. الحفظ من الكاشير يعدّل سياسة الشركة كلها، وليس جهازاً واحداً فقط.
+
+```http
+POST /api/cashier-order-settings/save
+PATCH /api/cashier-order-settings/save
+Content-Type: application/json
+Accept: application/json
+Accept-Language: ar
+```
+
+أرسل الحقول المعدّلة فقط:
+
+```json
+{
+  "establishment_id": 3,
+  "device_id": 12,
+  "settings": {
+    "padding": 3,
+    "reset_policy": "daily",
+    "show_on_receipt": true
+  }
+}
+```
+
+أو أرسل كائن الإعدادات كاملاً كما رجع من GET. الحقول غير المرسلة تبقى كما هي على السيرفر.
+
+لتعديل بادئة جهاز واحد دون مسح باقي الأجهزة:
+
+```json
+{
+  "settings": {
+    "allocation": "prefix",
+    "terminals": {
+      "12": { "enabled": true, "prefix": "A", "range_from": 1, "range_to": 500 }
+    }
+  }
+}
+```
+
+يمكن أيضاً إرسال `terminals_catalog` كما رجع من GET. السيرفر يحوّله حسب `device_id`.
+
+نجاح الحفظ:
+
+```json
+{
+  "ok": true,
+  "message": "تم تعديل إعدادات طلبات الكاشير بنجاح",
+  "data": { }
+}
+```
+
+`data` هنا نفس شكل GET. اعتمد `data.settings` و`data.terminal` بعد الحفظ.
+
+فشل التحقق: HTTP 422
+
+```json
+{
+  "ok": false,
+  "code": "settings_invalid",
+  "message": "...",
+  "errors": { }
+}
+```
+
+قواعد مهمة:
+
+- السياسة على مستوى الشركة. تعديلها من كاشير فرع يظهر لباقي الأجهزة بعد إعادة الجلب
+- لا تصفّر عدّاد الأرقام عند الحفظ. الأرقام الصادرة سابقاً تبقى كما هي. التغيير يسري على الطلبات التالية
+- `ref_no` وبادئة INV لا يتغيران
+- لا تحفظ وأنت أوفلاين. إن فشل الطلب أبقِ آخر سياسة ناجحة
+- بعد الحفظ أعد `GET /api/cashier-order-settings` إذا أردت مزامنة جهاز آخر
+- قيم القوائم المنسدلة من `data.options`
+- مدى الأرقام: `padding` من 1 إلى 8، و`start_number` / `cycle_max` أعداد صحيحة
+- `separator` حرف واحد: `-` أو `/` أو `.` أو مسافة أو فارغ
 
 ---
 

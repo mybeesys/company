@@ -18,6 +18,14 @@ class UpdateCashierOrderSettingsRequest extends FormRequest
      */
     public function rules(): array
     {
+        return self::baseRules();
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public static function baseRules(): array
+    {
         return [
             'enabled' => ['nullable'],
             'scope' => ['required', 'in:company,branch'],
@@ -57,6 +65,23 @@ class UpdateCashierOrderSettingsRequest extends FormRequest
             'terminals.*.range_from' => ['nullable', 'integer', 'min:0', 'max:999999'],
             'terminals.*.range_to' => ['nullable', 'integer', 'min:1', 'max:999999'],
         ];
+    }
+
+    /**
+     * Cashier API may send a partial payload. Missing keys stay on the saved policy.
+     *
+     * @return array<string, mixed>
+     */
+    public static function apiRules(): array
+    {
+        $rules = self::baseRules();
+        foreach ($rules as $key => $rule) {
+            if (is_array($rule) && ($rule[0] ?? null) === 'required') {
+                $rules[$key] = array_merge(['sometimes'], $rule);
+            }
+        }
+
+        return $rules;
     }
 
     protected function prepareForValidation(): void

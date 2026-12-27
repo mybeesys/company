@@ -8,7 +8,7 @@ use Modules\General\Models\Setting;
 
 /**
  * Company-wide POS business-day window.
- * Defaults keep the historical calendar day: 00:00 → next midnight.
+ * Default business day rolls at 04:00 Asia/Riyadh: 04:00 → next day 04:00.
  */
 final class PosSettings
 {
@@ -23,8 +23,8 @@ final class PosSettings
     {
         return [
             'timezone' => self::TIMEZONE,
-            'day_start_time' => '00:00',
-            'day_end_time' => '00:00',
+            'day_start_time' => '04:00',
+            'day_end_time' => '04:00',
         ];
     }
 
@@ -64,8 +64,8 @@ final class PosSettings
         $defaults = self::defaults();
         $merged = array_replace($defaults, array_intersect_key($input, $defaults));
         $merged['timezone'] = self::TIMEZONE;
-        $merged['day_start_time'] = self::time((string) $merged['day_start_time'], '00:00');
-        $merged['day_end_time'] = self::time((string) $merged['day_end_time'], '00:00');
+        $merged['day_start_time'] = self::time((string) $merged['day_start_time'], '04:00');
+        $merged['day_end_time'] = self::time((string) $merged['day_end_time'], '04:00');
 
         return $merged;
     }

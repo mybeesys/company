@@ -11,12 +11,23 @@ use PHPUnit\Framework\TestCase;
 
 final class PosBusinessDayServiceTest extends TestCase
 {
-    public function test_default_window_closes_at_next_midnight(): void
+    public function test_default_window_rolls_at_four_am(): void
     {
-        [$start, $end] = PosBusinessDayService::windowForBusinessDate('2026-12-27', PosSettings::defaults());
+        $settings = PosSettings::defaults();
+        [$start, $end] = PosBusinessDayService::windowForBusinessDate('2026-12-27', $settings);
 
-        $this->assertSame('2026-12-27 00:00:00', $start->format('Y-m-d H:i:s'));
-        $this->assertSame('2026-12-28 00:00:00', $end->format('Y-m-d H:i:s'));
+        $this->assertSame('04:00', $settings['day_start_time']);
+        $this->assertSame('04:00', $settings['day_end_time']);
+        $this->assertSame('2026-12-27 04:00:00', $start->format('Y-m-d H:i:s'));
+        $this->assertSame('2026-12-28 04:00:00', $end->format('Y-m-d H:i:s'));
+        $this->assertSame(
+            '2026-12-26',
+            PosBusinessDayService::businessDateFor(Carbon::parse('2026-12-27 03:30:00', 'Asia/Riyadh'), $settings)
+        );
+        $this->assertSame(
+            '2026-12-27',
+            PosBusinessDayService::businessDateFor(Carbon::parse('2026-12-27 04:00:00', 'Asia/Riyadh'), $settings)
+        );
     }
 
     public function test_overnight_window_keeps_after_midnight_on_previous_business_day(): void
@@ -47,8 +58,8 @@ final class PosBusinessDayServiceTest extends TestCase
             'day_end_time' => 'abc',
         ]);
 
-        $this->assertSame('00:00', $normalized['day_start_time']);
-        $this->assertSame('00:00', $normalized['day_end_time']);
+        $this->assertSame('04:00', $normalized['day_start_time']);
+        $this->assertSame('04:00', $normalized['day_end_time']);
         $this->assertSame('Asia/Riyadh', $normalized['timezone']);
     }
 
