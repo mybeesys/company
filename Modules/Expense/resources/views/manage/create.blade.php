@@ -128,9 +128,15 @@
 
         $(function() {
             const dir = document.documentElement.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr';
-            $('#exp_debit_account, #exp_credit_account, #exp_cost_center').select2({
+            $('#exp_debit_account, #exp_credit_account').select2({
                 width: '100%',
                 dir: dir,
+            });
+            $('#exp_cost_center').select2({
+                width: '100%',
+                dir: dir,
+                allowClear: true,
+                placeholder: @json(__('expense::lang.field_cost_center')),
             });
             $('#tax_id').select2({
                 width: '100%',

@@ -103,8 +103,7 @@ class ExpenseController extends Controller
         $treasuryAccounts = TreasuryAccounts::query()->get();
 
         $canCreate = $expenseAccounts->isNotEmpty()
-            && $treasuryAccounts->isNotEmpty()
-            && $costCenters->isNotEmpty();
+            && $treasuryAccounts->isNotEmpty();
 
         $duplicateDefaults = null;
         $duplicateFromId = (int) $request->query('duplicate_from', 0);
@@ -230,7 +229,7 @@ class ExpenseController extends Controller
         $validated = $request->validate([
             'debit_accounting_account_id' => ['required', 'integer', Rule::in($expenseAccountIds)],
             'credit_accounting_account_id' => ['required', 'integer', Rule::in($treasuryIds)],
-            'cost_center_id' => ['required', 'integer', 'exists:accounting_cost_centers,id'],
+            'cost_center_id' => ['nullable', 'integer', 'exists:accounting_cost_centers,id'],
             'date' => ['required', 'date'],
             'amount' => ['required', 'numeric', 'min:0.01'],
             'tax_id' => ['nullable', 'integer', 'exists:taxes,id'],
@@ -280,7 +279,7 @@ class ExpenseController extends Controller
             $expense = Expense::query()->create([
                 'debit_accounting_account_id' => (int) $validated['debit_accounting_account_id'],
                 'credit_accounting_account_id' => (int) $validated['credit_accounting_account_id'],
-                'cost_center_id' => (int) $validated['cost_center_id'],
+                'cost_center_id' => ! empty($validated['cost_center_id']) ? (int) $validated['cost_center_id'] : null,
                 'tax_id' => $taxId,
                 'amount' => $grossAmount,
                 'tax' => $tax,
@@ -344,7 +343,7 @@ class ExpenseController extends Controller
         $expense = Expense::query()->findOrFail($id);
 
         $validated = $request->validate([
-            'cost_center_id' => ['required', 'integer', 'exists:accounting_cost_centers,id'],
+            'cost_center_id' => ['nullable', 'integer', 'exists:accounting_cost_centers,id'],
             'date' => ['required', 'date'],
             'description' => ['required', 'string'],
             'attachments.*' => ['nullable', 'file', 'max:10240'],
@@ -353,8 +352,10 @@ class ExpenseController extends Controller
         DB::beginTransaction();
 
         try {
+            $costCenterId = ! empty($validated['cost_center_id']) ? (int) $validated['cost_center_id'] : null;
+
             $expense->update([
-                'cost_center_id' => (int) $validated['cost_center_id'],
+                'cost_center_id' => $costCenterId,
                 'date' => $validated['date'],
                 'description' => $validated['description'],
             ]);
@@ -362,7 +363,7 @@ class ExpenseController extends Controller
             if ($expense->acc_trans_mapping_id) {
                 AccountingAccountsTransaction::query()
                     ->where('acc_trans_mapping_id', $expense->acc_trans_mapping_id)
-                    ->update(['cost_center_id' => (int) $validated['cost_center_id']]);
+                    ->update(['cost_center_id' => $costCenterId]);
             }
 
             if ($request->hasFile('attachments')) {

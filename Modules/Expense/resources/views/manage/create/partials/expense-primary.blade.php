@@ -23,8 +23,9 @@
         </div>
 
         <div class="col-md-6 fv-row fv-plugins-icon-container">
-            <label class="fs-6 fw-semibold mb-2 required" for="exp_cost_center">@lang('expense::lang.field_cost_center')</label>
-            <select class="form-select form-select-solid w-100" required name="cost_center_id" id="exp_cost_center">
+            <label class="fs-6 fw-semibold mb-2" for="exp_cost_center">@lang('expense::lang.field_cost_center')</label>
+            <select class="form-select form-select-solid w-100" name="cost_center_id" id="exp_cost_center">
+                <option value=""></option>
                 @foreach ($costCenters as $cc)
                     <option value="{{ $cc->id }}">
                         {{ $cc->account_center_number ?? '' }}

@@ -13,6 +13,7 @@ use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\Establishment\Models\Establishment;
 use Modules\Franchise\Support\FranchiseDataAccess;
 use Modules\General\Models\Country;
+use Modules\General\Models\Setting;
 use Modules\General\Models\Tax;
 use Modules\General\Models\Transaction;
 use Modules\General\Models\TransactionSellLine;
@@ -135,19 +136,31 @@ class QuotationController extends Controller
             $ref_no = SalesUtile::generateReferenceNumber('quotation');
 
             $invoiced_discount_type = $request->invoice_discount ? $request->invoiced_discount_type : null;
+            $toggleCostCenter = Setting::where('key', 'toggleCost_center')->value('value') == 1;
+            $costCenterId = ($toggleCostCenter && $request->filled('cost_center'))
+                ? (int) $request->cost_center
+                : null;
             $main_establishment = Establishment::notMain()->active()->first();
-            $establishment_id = $request->storehouse;
-            if ($request->storehouse == $main_establishment->id) {
-                $establishment_id = $main_establishment->id;
+            $establishment_id = $request->filled('storehouse')
+                ? (int) $request->storehouse
+                : (int) ($main_establishment?->id ?? 0);
+            if ($main_establishment && $establishment_id === (int) $main_establishment->id) {
+                $establishment_id = (int) $main_establishment->id;
             }
-            FranchiseDataAccess::assertCanAccessEstablishment((int) $establishment_id);
+            FranchiseDataAccess::assertCanAccessEstablishment($establishment_id > 0 ? $establishment_id : null);
+            $products = $request->input('products');
+            if (! is_array($products) || $products === []) {
+                DB::rollBack();
+
+                return redirect()->back()->withInput()->with('error', __('sales::lang.select_products'));
+            }
             $transaction = Transaction::create([
                 'type' => 'quotation',
                 'invoice_type' => $request->filled('invoice_type') ? $request->invoice_type : null,
                 'due_date' => $request->due_date,
                 'transaction_date' => $request->transaction_date,
                 'contact_id' => $request->client_id,
-                'cost_center' => $request->cost_center ?? null,
+                'cost_center' => $costCenterId,
                 'discount_amount' => $request->invoice_discount,
                 'discount_type' => $invoiced_discount_type,
                 'total_before_tax' => $request->totalBeforeVat,
@@ -163,7 +176,7 @@ class QuotationController extends Controller
 
             ]);
 
-            $products = json_decode(json_encode($request->products));
+            $products = json_decode(json_encode($products));
 
             foreach ($products as $product) {
                 $discount_type = $product->discount ? $product->discount_type : null;
@@ -194,6 +207,7 @@ class QuotationController extends Controller
             return redirect()->route('quotations')->with('success', __('messages.add_successfully'));
         } catch (Exception $e) {
             DB::rollBack();
+            report($e);
 
             return redirect()->route('quotations')->with('error', __('messages.something_went_wrong'));
         }
