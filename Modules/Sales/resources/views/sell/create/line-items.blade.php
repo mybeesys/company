@@ -186,7 +186,7 @@
                                             class="form-select form-select-solid select-2 d-inline-block discount_type"
                                             name="products[{{ $index }}][discount_type]"
                                             style="width: 100px; display: inline-block;">
-                                            <option value="fixed" @selected(($line->discount_type ?? 'fixed') === 'fixed')>@get_format_currency()</option>
+                                            <option value="fixed" @selected(($line->discount_type ?? 'fixed') === 'fixed')>@currency_plain()</option>
                                             <option value="percent" @selected(($line->discount_type ?? '') === 'percent')>%</option>
                                         </select>
                                     </td>
@@ -292,7 +292,7 @@
             <select id="invoiced_discount_type" required
                 class="form-select form-select-solid select-2 d-inline-block invoiced_discount_type mx-3"
                 name="invoiced_discount_type" style="width: 100px; display: inline-block;">
-                <option value="fixed">@get_format_currency()</option>
+                <option value="fixed">@currency_plain()</option>
                 <option value="percent">%</option>
             </select>
         </div>

@@ -212,6 +212,9 @@
         table.lines th.col-total .en {
             text-align: right;
         }
+        .sar-amount { display: inline-block; direction: ltr; white-space: nowrap; line-height: 1; }
+        .sar-symbol-svg { width: 13px; height: 15px; margin-right: 4px; vertical-align: -2px; }
+        .sar-amount-value { vertical-align: middle; }
         .item { font-weight: bold; line-height: 1.35; }
         .sku { font-size: 7pt; color: #888; line-height: 1.3; margin-top: 2px; }
 
@@ -613,7 +616,12 @@
                                         <div class="grand-words-en">{{ $amountWordsEn }}</div>
                                     @endif
                                 </td>
-                                <td class="v">{{ $money($grandTotal) }} SAR</td>
+                                <td class="v">
+                                    <span class="sar-amount">
+                                        {!! \App\Helpers\CurrencyHelper::symbolSvg(true) !!}
+                                        <span class="sar-amount-value">{{ $money($grandTotal) }}</span>
+                                    </span>
+                                </td>
                             </tr>
                             <tr>
                                 <td class="k">

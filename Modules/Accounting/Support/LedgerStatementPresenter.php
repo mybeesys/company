@@ -12,7 +12,7 @@ final class LedgerStatementPresenter
 {
     public static function defaultCurrency(): string
     {
-        return 'SAR';
+        return \App\Helpers\CurrencyHelper::symbolHtml(true);
     }
 
     public static function companyDisplayName(?object $company, bool $localeAr): string

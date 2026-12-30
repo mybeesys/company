@@ -215,7 +215,7 @@
         const dataUrl = @json(route('trial-balance'));
         const exportPdfUrl = @json(route('trial-balance-export-pdf'));
         const exportExcelUrl = @json(route('trial-balance-export-excel'));
-        const currencyLabel = @json(\App\Helpers\CurrencyHelper::get_format_currency());
+        const currencyLabel = @json(\App\Helpers\CurrencyHelper::symbolPlain());
         const tbBalancedLabel = @json(__('accounting::lang.balanced'));
         const tbUnbalancedLabel = @json(__('accounting::lang.unbalanced'));
         const tbInitialStartDate = @json($defaultStart);

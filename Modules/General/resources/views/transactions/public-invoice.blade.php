@@ -7,6 +7,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;600;700&family=Manrope:wght@500;700&display=swap" rel="stylesheet">
+    @include('layouts.currency-symbol')
     <style>
         :root {
             --ink: #111b21;
@@ -129,7 +130,7 @@
                 {{ $localeAr ? 'رقم الفاتورة' : 'Invoice' }}:
                 <strong dir="ltr">{{ $transaction->ref_no }}</strong><br>
                 {{ $localeAr ? 'المبلغ' : 'Amount' }}:
-                <strong dir="ltr">{{ $amount }} SAR</strong>
+                <strong dir="ltr" class="sar-amount">{!! \App\Helpers\CurrencyHelper::symbolHtml() !!}<span>{{ $amount }}</span></strong>
             </p>
             <p id="dlStatus" class="status {{ !empty($autoDownload) ? 'is-on' : '' }}">
                 {{ $localeAr ? 'جاري بدء التحميل…' : 'Starting download…' }}

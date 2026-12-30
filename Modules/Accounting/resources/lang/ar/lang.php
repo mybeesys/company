@@ -586,7 +586,7 @@ return [
     'operation_type' => 'نوع العملية',
     'line_description' => 'البيان',
     'printed_at' => 'تاريخ الطباعة',
-    'currency_sar' => 'العملة: ريال سعودي (SAR)',
+    'currency_sar' => 'العملة:',
     'print_full_report' => 'طباعة التقرير',
     'journals_count' => 'عدد القيود',
     'automatic_journal' => 'قيد آلي',

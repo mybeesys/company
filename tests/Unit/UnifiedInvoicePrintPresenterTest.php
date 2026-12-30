@@ -5,6 +5,7 @@ namespace Tests\Unit;
 use Illuminate\Support\Collection;
 use Modules\ClientsAndSuppliers\Models\Contact;
 use Modules\General\Models\Transaction;
+use Modules\General\Models\TransactionSellLine;
 use Modules\General\Support\UnifiedInvoicePrintPresenter;
 use Tests\TestCase;
 
@@ -15,6 +16,7 @@ class UnifiedInvoicePrintPresenterTest extends TestCase
         return (object) [
             'name' => 'MyBee Co',
             'name_ar' => 'شركتي',
+            'tax_name' => 'شركة الاختبار التجارية',
             'tax_number' => '300000000000003',
             'commercial_register' => '1010101010',
             'street_name' => 'King Fahd',
@@ -86,7 +88,7 @@ class UnifiedInvoicePrintPresenterTest extends TestCase
 
         $this->assertSame('البائع', $data['sellerRoleAr']);
         $this->assertSame('العميل', $data['buyerRoleAr']);
-        $this->assertStringContainsString('شركتي', $data['seller']['name']);
+        $this->assertSame('شركة الاختبار التجارية', $data['seller']['name']);
         $this->assertSame('Customer A', $data['buyer']['name']);
         $this->assertFalse($data['isPurchaseSide']);
         $this->assertNotEmpty($data['seller']['address_lines']);
@@ -105,7 +107,7 @@ class UnifiedInvoicePrintPresenterTest extends TestCase
         $this->assertSame('المورد', $data['sellerRoleAr']);
         $this->assertSame('المشتري', $data['buyerRoleAr']);
         $this->assertSame('Vendor B', $data['seller']['name']);
-        $this->assertStringContainsString('شركتي', $data['buyer']['name']);
+        $this->assertSame('شركة الاختبار التجارية', $data['buyer']['name']);
         $this->assertTrue($data['isPurchaseSide']);
     }
 
@@ -158,6 +160,7 @@ class UnifiedInvoicePrintPresenterTest extends TestCase
         $this->assertStringNotContainsString('SAR', $data['riyalSymbolSvg']);
         $this->assertSame('البائع', $data['sellerRoleAr']);
         $this->assertSame('العميل', $data['buyerRoleAr']);
+        $this->assertSame('شركة الاختبار التجارية', $data['seller']['name']);
         $this->assertNotEmpty($data['documentNotes']);
         $this->assertArrayNotHasKey('disclaimerAr', $data);
     }
@@ -183,5 +186,128 @@ class UnifiedInvoicePrintPresenterTest extends TestCase
         $this->assertSame('حالة الدفع', $data['statusLabelAr']);
         $this->assertSame([], $data['documentNotes']);
         $this->assertArrayNotHasKey('disclaimerAr', $data);
+    }
+
+    public function test_print_totals_expose_amount_before_discount(): void
+    {
+        $quotation = $this->transaction('quotation', $this->contact('Customer Q'));
+        $quotation->forceFill([
+            'total_before_tax' => 2800,
+            'tax_amount' => 420,
+            'final_total' => 3220,
+            'discount_amount' => 0,
+        ]);
+        $quotation->setRelation('sell_lines', new Collection([
+            $this->sellLine(3200, 400, 2800, 420, 3220),
+        ]));
+
+        $data = UnifiedInvoicePrintPresenter::build(
+            $quotation,
+            $this->company(),
+            '',
+            true
+        );
+
+        $this->assertSame(3200.0, $data['amountBeforeDiscount']);
+        $this->assertSame(400.0, $data['totalLineDiscount']);
+        $this->assertSame(400.0, $data['totalDiscount']);
+        $this->assertSame(2800.0, $data['subtotalExVat']);
+        $this->assertSame(420.0, $data['vatTotal']);
+        $this->assertSame(3220.0, $data['grandTotal']);
+        $this->assertSame('شركة الاختبار التجارية', $data['seller']['name']);
+    }
+
+    public function test_invoice_discount_is_removed_from_taxable_subtotal(): void
+    {
+        $invoice = $this->transaction('sell', $this->contact('Customer A'));
+        $invoice->forceFill([
+            'total_before_tax' => 11,
+            'discount_amount' => 5,
+            'discount_type' => 'fixed',
+            'tax_amount' => 0.9,
+            'final_total' => 6.9,
+        ]);
+        $invoice->setRelation('sell_lines', new Collection([
+            $this->sellLine(11, 0, 11, 1.65, 12.65),
+        ]));
+
+        $data = UnifiedInvoicePrintPresenter::build(
+            $invoice,
+            $this->company(),
+            '',
+            true
+        );
+
+        $this->assertSame(11.0, $data['amountBeforeDiscount']);
+        $this->assertSame(0.0, $data['totalLineDiscount']);
+        $this->assertSame(5.0, $data['invoiceDiscount']);
+        $this->assertSame(6.0, $data['subtotalExVat']);
+        $this->assertSame(0.9, $data['vatTotal']);
+        $this->assertSame(6.9, $data['grandTotal']);
+    }
+
+    public function test_line_and_invoice_discounts_are_listed_before_taxable_subtotal(): void
+    {
+        $invoice = $this->transaction('sell', $this->contact('Customer A'));
+        $invoice->forceFill([
+            'total_before_tax' => 100,
+            'discount_amount' => 10,
+            'discount_type' => 'fixed',
+            'tax_amount' => 13.5,
+            'final_total' => 103.5,
+        ]);
+        $invoice->setRelation('sell_lines', new Collection([
+            $this->sellLine(110, 10, 100, 15, 115),
+        ]));
+
+        $data = UnifiedInvoicePrintPresenter::build(
+            $invoice,
+            $this->company(),
+            '',
+            true
+        );
+
+        $this->assertSame(110.0, $data['amountBeforeDiscount']);
+        $this->assertSame(10.0, $data['totalLineDiscount']);
+        $this->assertSame(10.0, $data['invoiceDiscount']);
+        $this->assertSame(20.0, $data['totalDiscount']);
+        $this->assertSame(90.0, $data['subtotalExVat']);
+    }
+
+    public function test_seller_name_falls_back_to_company_name_when_vat_name_is_empty(): void
+    {
+        $company = $this->company();
+        $company->tax_name = '';
+
+        $data = UnifiedInvoicePrintPresenter::build(
+            $this->transaction('sell', $this->contact('Customer A')),
+            $company,
+            '',
+            true
+        );
+
+        $this->assertSame('شركتي', $data['seller']['name']);
+    }
+
+    private function sellLine(float $gross, float $discount, float $net, float $tax, float $total): TransactionSellLine
+    {
+        $line = new TransactionSellLine;
+        $line->forceFill([
+            'product_id' => 1,
+            'parent_id' => null,
+            'qyt' => 1,
+            'unit_price' => $gross,
+            'unit_price_before_discount' => $gross,
+            'discount_amount' => $discount,
+            'discount_type' => 'fixed',
+            'total_before_vat' => $net,
+            'tax_value' => $tax,
+            'unit_price_inc_tax' => $total,
+            'tax_rate_percent' => 15,
+        ]);
+        $line->setRelation('product', null);
+        $line->setRelation('unitTransfer', null);
+
+        return $line;
     }
 }

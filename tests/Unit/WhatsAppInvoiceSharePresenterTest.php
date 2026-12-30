@@ -67,6 +67,8 @@ class WhatsAppInvoiceSharePresenterTest extends TestCase
             $this->assertStringContainsString($token, $template);
         }
         $this->assertStringContainsString('تحميل / Download', $template);
+        $this->assertStringNotContainsString('SAR', $template);
+        $this->assertStringContainsString("\u{20C1}", $template);
         $this->assertStringContainsString('To download the invoice, please click on Download', $template);
         $this->assertStringNotContainsString('7 أيام', $template);
         $this->assertStringNotContainsString('7 days', $template);

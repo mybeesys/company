@@ -144,7 +144,7 @@
                                             class="form-select form-select-solid select-2 d-inline-block discount_type"
                                             name="products[{{ $index }}][discount_type]"
                                             style="width: 100px; display: inline-block;">
-                                            <option value="fixed" @selected($lineDiscType === 'fixed')>@get_format_currency()</option>
+                                            <option value="fixed" @selected($lineDiscType === 'fixed')>@currency_plain()</option>
                                             <option value="percent" @selected($lineDiscType === 'percent')>%</option>
                                         </select>
                                     </td>
@@ -239,7 +239,7 @@
                                 <select id="discount_type" required
                                     class="form-select form-select-solid select-2 d-inline-block discount_type"
                                     name="products[0][discount_type]" style="width: 100px; display: inline-block;">
-                                    <option value="fixed">@get_format_currency()</option>
+                                    <option value="fixed">@currency_plain()</option>
                                     <option value="percent">%</option>
                                 </select>
                             </td>
@@ -324,7 +324,7 @@
             <select id="invoiced_discount_type" required
                 class="form-select form-select-solid select-2 d-inline-block invoiced_discount_type mx-3"
                 name="invoiced_discount_type" style="width: 100px; display: inline-block;">
-                <option value="fixed" @selected($parentDiscountType === 'fixed')>@get_format_currency()</option>
+                <option value="fixed" @selected($parentDiscountType === 'fixed')>@currency_plain()</option>
                 <option value="percent" @selected($parentDiscountType === 'percent')>%</option>
             </select>
         </div>

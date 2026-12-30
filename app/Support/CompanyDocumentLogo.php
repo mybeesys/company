@@ -131,6 +131,68 @@ final class CompanyDocumentLogo
         return self::src(self::companyRow(), $forPdf);
     }
 
+    /**
+     * Fit the logo inside a print box without changing its aspect ratio.
+     *
+     * @return array{width: int, height: int}|null
+     */
+    public static function fitBox(?string $logoSrc, ?object $company, int $maxWidth = 132, int $maxHeight = 72): ?array
+    {
+        $size = self::imageSize($logoSrc, $company);
+        if ($size === null) {
+            return null;
+        }
+
+        [$width, $height] = $size;
+        if ($width <= 0 || $height <= 0) {
+            return null;
+        }
+
+        $scale = min($maxWidth / $width, $maxHeight / $height);
+
+        return [
+            'width' => max(1, (int) round($width * $scale)),
+            'height' => max(1, (int) round($height * $scale)),
+        ];
+    }
+
+    /**
+     * @return array{0: int, 1: int}|null
+     */
+    private static function imageSize(?string $logoSrc, ?object $company): ?array
+    {
+        $path = self::absolutePath($company);
+        if (is_string($path) && is_file($path)) {
+            $info = @getimagesize($path);
+            if (is_array($info)) {
+                return [(int) $info[0], (int) $info[1]];
+            }
+        }
+
+        if (! is_string($logoSrc) || $logoSrc === '') {
+            return null;
+        }
+
+        if (is_file($logoSrc)) {
+            $info = @getimagesize($logoSrc);
+            if (is_array($info)) {
+                return [(int) $info[0], (int) $info[1]];
+            }
+        }
+
+        if (preg_match('#^data:image/[^;]+;base64,(.+)$#s', $logoSrc, $match)) {
+            $binary = base64_decode($match[1], true);
+            if ($binary !== false && $binary !== '') {
+                $info = @getimagesizefromstring($binary);
+                if (is_array($info)) {
+                    return [(int) $info[0], (int) $info[1]];
+                }
+            }
+        }
+
+        return null;
+    }
+
     public static function currentPdfBase64(): string
     {
         $path = self::absolutePath(self::companyRow());

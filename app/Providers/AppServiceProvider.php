@@ -51,6 +51,10 @@ class AppServiceProvider extends ServiceProvider
             return '<?php echo App\\Helpers\\CurrencyHelper::get_format_currency(); ?>';
         });
 
+        Blade::directive('currency_plain', function () {
+            return '<?php echo e(App\\Helpers\\CurrencyHelper::symbolPlain()); ?>';
+        });
+
         Gate::define('viewPayrolls', function ($user) {
             return $user->can('viewAny', Payroll::class) ||
                 $user->can('viewAny', PayrollGroup::class);

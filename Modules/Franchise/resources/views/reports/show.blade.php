@@ -144,7 +144,7 @@
             <div class="col-6 col-md-4 col-xl">
                 <div class="fr-kpi">
                     <div class="lbl">@lang('franchise::lang.'.$kpi['label'])</div>
-                    <div class="val">{{ $fmt($kpi['value'], $kpi['format']) }}</div>
+                    <div class="val">{!! ($kpi['format'] ?? '') === 'money' ? $fmt($kpi['value'], $kpi['format']) : e($fmt($kpi['value'], $kpi['format'] ?? '')) !!}</div>
                 </div>
             </div>
         @endforeach
@@ -173,7 +173,7 @@
                                         $cls .= ((float) $value) < 0 ? ' is-neg' : (((float) $value) > 0 ? ' is-pos' : '');
                                     }
                                 @endphp
-                                <td class="{{ $cls }}">{{ $fmt($value, $col['format']) }}</td>
+                                <td class="{{ $cls }}">{!! $col['format'] === 'money' ? $fmt($value, $col['format']) : e($fmt($value, $col['format'])) !!}</td>
                             @endforeach
                         </tr>
                     @empty
@@ -195,7 +195,7 @@
                                     @if ($i === 0)
                                         @lang('franchise::lang.report_total')
                                     @elseif ($totalVal !== null)
-                                        {{ $fmt($totalVal, $col['format']) }}
+                                        {!! $col['format'] === 'money' ? $fmt($totalVal, $col['format']) : e($fmt($totalVal, $col['format'])) !!}
                                     @endif
                                 </td>
                             @endforeach

@@ -5,7 +5,7 @@
     $alignStart = $localeAr ? 'right' : 'left';
     $alignEnd = $localeAr ? 'left' : 'right';
     $isPdf = $is_pdf ?? false;
-    $currency = $currency ?? 'SAR';
+    $currency = $currency ?? \App\Helpers\CurrencyHelper::symbolHtml(true);
     $opening = (float) ($opening_balance ?? 0);
     $closing = (float) ($closing_balance ?? $opening);
     // Precompute outside @json(...) — nested [] inside Blade @json breaks the compiler.
@@ -70,6 +70,9 @@
     <meta charset="utf-8">
     <title>{{ __('accounting::lang.account_statement') }} — {{ $account->gl_code }}</title>
     <style>
+        .currency-symbol { display: inline-block; width: 11px; height: 13px; vertical-align: -2px; }
+        .currency-symbol svg, .sar-symbol-svg { width: 11px; height: 13px; display: inline-block; }
+        .currency-symbol svg path, .sar-symbol-svg path { fill: #1a1a1a; }
         * { font-family: DejaVu Sans, sans-serif; box-sizing: border-box; }
         body {
             font-size: 10px;
@@ -239,15 +242,15 @@
         <tr>
             <td class="s-start">
                 <span class="k">@lang('accounting::lang.opening_balance'):</span>
-                <span class="v">{{ $fmt($opening) }} {{ $currency }}</span>
+                <span class="v">{{ $fmt($opening) }} {!! $currency !!}</span>
             </td>
             <td class="s-center">
                 <span class="k">@lang('accounting::lang.closing_balance'):</span>
-                <span class="v">{{ $fmt($closing) }} {{ $currency }}</span>
+                <span class="v">{{ $fmt($closing) }} {!! $currency !!}</span>
             </td>
             <td class="s-end">
                 <span class="k">@lang('accounting::lang.balance'):</span>
-                <span class="v">{{ $fmt((float) $current_bal) }} {{ $currency }}</span>
+                <span class="v">{{ $fmt((float) $current_bal) }} {!! $currency !!}</span>
             </td>
         </tr>
     </table>
