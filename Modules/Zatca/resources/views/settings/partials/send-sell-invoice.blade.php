@@ -147,7 +147,7 @@
                                             <div class="text-muted small mt-1">{{ $statusLabel }}</div>
                                         @endif
                                         @if ($sync?->last_error)
-                                            @include('zatca::partials.sync-row-error', ['error' => $sync->last_error, 'limit' => 120])
+                                            @include('zatca::partials.sync-row-error', ['error' => $sync->last_error, 'payload' => $sync->response_payload, 'limit' => 120])
                                         @endif
                                     </td>
                                     <td class="text-muted small">

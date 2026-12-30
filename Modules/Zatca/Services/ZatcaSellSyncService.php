@@ -17,7 +17,8 @@ class ZatcaSellSyncService
     public function __construct(
         private readonly ZatcaCredentialService $credentials,
         private readonly ZatcaInvoiceMapper $mapper,
-        private readonly ZatcaResponseFormatter $formatter
+        private readonly ZatcaResponseFormatter $formatter,
+        private readonly ZatcaCertificateCoverage $coverage
     ) {}
 
     /**
@@ -100,6 +101,11 @@ class ZatcaSellSyncService
                 }
 
                 $invoice = $mapped['invoice'];
+
+                $coverageError = $this->coverage->unsupportedReportMessage($lockedSetting, $reportType);
+                if ($coverageError !== null) {
+                    throw new RuntimeException($coverageError);
+                }
 
                 if ($reportType === 'B2B') {
                     $clientTxn = $isCreditNote ? ($mapped['parent'] ?? $transaction) : $transaction;

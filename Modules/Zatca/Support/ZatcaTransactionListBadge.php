@@ -84,7 +84,7 @@ final class ZatcaTransactionListBadge
     private static function renderFailed(ZatcaInvoiceSync $sync): string
     {
         $reason = self::sanitizeTooltipText(
-            app(\Modules\Zatca\Services\ZatcaResponseFormatter::class)->presentStored($sync->last_error)
+            app(\Modules\Zatca\Services\ZatcaResponseFormatter::class)->presentSyncError($sync->last_error, $sync->response_payload)
         );
         if ($reason === '') {
             $reason = __('zatca::lang.list_sync_failed_hint');

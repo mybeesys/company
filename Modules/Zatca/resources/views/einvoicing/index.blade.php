@@ -49,6 +49,15 @@
 
     @include('zatca::partials.sync-feedback')
 
+    @php
+        $certificateCoverageWarning = isset($setting)
+            ? app(\Modules\Zatca\Services\ZatcaCertificateCoverage::class)->coverageWarning($setting)
+            : null;
+    @endphp
+    @if ($certificateCoverageWarning)
+        <div class="alert alert-warning">{{ $certificateCoverageWarning }}</div>
+    @endif
+
     @if ($errors->any())
         <div class="alert alert-danger">
             <ul class="mb-0">
