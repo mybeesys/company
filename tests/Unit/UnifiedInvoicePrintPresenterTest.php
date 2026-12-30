@@ -71,7 +71,7 @@ class UnifiedInvoicePrintPresenterTest extends TestCase
         $this->assertTrue(UnifiedInvoicePrintPresenter::supports('purchases'));
         $this->assertTrue(UnifiedInvoicePrintPresenter::supports('sell-return'));
         $this->assertTrue(UnifiedInvoicePrintPresenter::supports('purchases-return'));
-        $this->assertFalse(UnifiedInvoicePrintPresenter::supports('quotation'));
+        $this->assertTrue(UnifiedInvoicePrintPresenter::supports('quotation'));
         $this->assertFalse(UnifiedInvoicePrintPresenter::supports('purchases-order'));
     }
 
@@ -121,5 +121,67 @@ class UnifiedInvoicePrintPresenterTest extends TestCase
         $this->assertSame('Vendor C', $data['seller']['name']);
         $this->assertTrue($data['isReturn']);
         $this->assertTrue($data['isPurchaseSide']);
+    }
+
+    public function test_quotation_uses_sales_layout_without_qr_or_due_date(): void
+    {
+        $quotation = $this->transaction('quotation', $this->contact('Customer Q'));
+        $quotation->forceFill([
+            'due_date' => '2026-08-20',
+            'po_status' => 'pending',
+            'status' => 'draft',
+            'notice' => 'عرض لمدة أسبوع',
+            'description' => 'الأسعار غير شاملة التركيب',
+        ]);
+
+        $data = UnifiedInvoicePrintPresenter::build(
+            $quotation,
+            $this->company(),
+            '<svg></svg>',
+            true
+        );
+
+        $this->assertTrue($data['isQuotation']);
+        $this->assertFalse($data['showQr']);
+        $this->assertFalse($data['showDueDate']);
+        $this->assertFalse($data['showPaidDue']);
+        $this->assertFalse($data['showPaymentStatus']);
+        $this->assertFalse($data['showDocBadge']);
+        $this->assertFalse($data['showTotalsHeading']);
+        $this->assertSame('', $data['qrCode']);
+        $this->assertSame('', $data['dueDate']);
+        $this->assertSame('عرض سعر', $data['docTitleAr']);
+        $this->assertSame('Quotation', $data['docTitleEn']);
+        $this->assertSame('رقم عرض السعر', $data['numberLabelAr']);
+        $this->assertNotSame('', $data['riyalSymbolSvg']);
+        $this->assertStringContainsString('<svg', $data['riyalSymbolSvg']);
+        $this->assertStringNotContainsString('SAR', $data['riyalSymbolSvg']);
+        $this->assertSame('البائع', $data['sellerRoleAr']);
+        $this->assertSame('العميل', $data['buyerRoleAr']);
+        $this->assertNotEmpty($data['documentNotes']);
+        $this->assertArrayNotHasKey('disclaimerAr', $data);
+    }
+
+    public function test_sales_invoice_keeps_qr_due_date_and_payment_rows(): void
+    {
+        $data = UnifiedInvoicePrintPresenter::build(
+            $this->transaction('sell', $this->contact('Customer A')),
+            $this->company(),
+            '<svg></svg>',
+            true
+        );
+
+        $this->assertFalse($data['isQuotation']);
+        $this->assertTrue($data['showQr']);
+        $this->assertTrue($data['showDueDate']);
+        $this->assertTrue($data['showPaidDue']);
+        $this->assertTrue($data['showPaymentStatus']);
+        $this->assertTrue($data['showDocBadge']);
+        $this->assertTrue($data['showTotalsHeading']);
+        $this->assertSame('<svg></svg>', $data['qrCode']);
+        $this->assertSame('رقم الفاتورة', $data['numberLabelAr']);
+        $this->assertSame('حالة الدفع', $data['statusLabelAr']);
+        $this->assertSame([], $data['documentNotes']);
+        $this->assertArrayNotHasKey('disclaimerAr', $data);
     }
 }

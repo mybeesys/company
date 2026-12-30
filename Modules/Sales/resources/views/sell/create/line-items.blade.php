@@ -75,7 +75,7 @@
                         @endphp
 
                         @foreach ($lines as $index => $line)
-                            @if ($line->line_status != 'completed' || request('type') == 'duplication' || ($isEditDraft ?? false))
+                            @if ($line->line_status != 'completed' || request('type') == 'duplication' || ($isEditDraft ?? false) || ($isEditQuotation ?? false))
                                 <tr class="sales-line-row" draggable="true">
                                     <td class="sales-line-reorder-cell align-middle p-1 text-center">
                                         <div class="d-flex flex-column gap-0 align-items-center sales-line-reorder">

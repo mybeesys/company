@@ -44,7 +44,7 @@ final class InvoicePdfRenderer
             abort(404);
         }
 
-        $qrCode = self::qrSvg($transaction, $company);
+        $qrCode = $transaction->type === 'quotation' ? '' : self::qrSvg($transaction, $company);
         $filename = preg_replace('/[^\w\-]+/u', '-', (string) $transaction->ref_no).'.pdf';
 
         if (UnifiedInvoicePrintPresenter::supports($transaction->type)) {

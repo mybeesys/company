@@ -12,13 +12,13 @@ use NumberFormatter;
 use Throwable;
 
 /**
- * Builds ZATCA-like print/PDF data for sell, purchases, and their returns.
+ * Builds ZATCA-like print/PDF data for sell, purchases, their returns, and quotations.
  * Does not touch the dedicated ZATCA Phase-2 document template.
  */
 final class UnifiedInvoicePrintPresenter
 {
     /** @var list<string> */
-    public const SUPPORTED_TYPES = ['sell', 'purchases', 'sell-return', 'purchases-return'];
+    public const SUPPORTED_TYPES = ['sell', 'purchases', 'sell-return', 'purchases-return', 'quotation'];
 
     public static function supports(?string $type): bool
     {
@@ -40,6 +40,7 @@ final class UnifiedInvoicePrintPresenter
         ]);
 
         $type = (string) $transaction->type;
+        $isQuotation = $type === 'quotation';
         $isPurchaseSide = in_array($type, ['purchases', 'purchases-return'], true);
         $isReturn = in_array($type, ['sell-return', 'purchases-return'], true);
         $localeAr = self::localeIsArabic();
@@ -75,12 +76,16 @@ final class UnifiedInvoicePrintPresenter
         $paidAmount = round((float) $transaction->payment->sum('amount'), 2);
         $dueAmount = max(0, round($grandTotal - $paidAmount, 2));
 
-        $paymentStatus = strtolower((string) ($transaction->payment_status ?: 'due'));
-        [$paymentStatusLabel, $paymentStatusLabelEn] = match ($paymentStatus) {
-            'paid' => [__('general::lang.paid'), 'Paid'],
-            'partial' => [__('general::lang.partial'), 'Partially paid'],
-            default => [__('general::lang.due'), 'Due'],
-        };
+        if ($isQuotation) {
+            [$paymentStatusLabel, $paymentStatusLabelEn] = self::quotationStatusLabels($transaction);
+        } else {
+            $paymentStatus = strtolower((string) ($transaction->payment_status ?: 'due'));
+            [$paymentStatusLabel, $paymentStatusLabelEn] = match ($paymentStatus) {
+                'paid' => [__('general::lang.paid'), 'Paid'],
+                'partial' => [__('general::lang.partial'), 'Partially paid'],
+                default => [__('general::lang.due'), 'Due'],
+            };
+        }
 
         $primaryColor = (string) config('zatca.pdf_primary_color', '#e9b71f');
         if (! preg_match('/^#[0-9A-Fa-f]{6}$/', $primaryColor)) {
@@ -95,7 +100,8 @@ final class UnifiedInvoicePrintPresenter
         $primarySoft = sprintf('#%02X%02X%02X', $blend($pr, 0.10), $blend($pg, 0.10), $blend($pb, 0.10));
 
         $sync = $transaction->zatcaInvoiceSync;
-        $hasZatcaQr = $sync
+        $hasZatcaQr = ! $isQuotation
+            && $sync
             && $sync->status === ZatcaInvoiceSync::STATUS_SYNCED
             && filled($sync->qr_tlv);
 
@@ -107,11 +113,25 @@ final class UnifiedInvoicePrintPresenter
         return [
             'transaction' => $transaction,
             'company' => $company,
-            'qrCode' => $qrCodeSvg,
+            'qrCode' => $isQuotation ? '' : $qrCodeSvg,
             'forPdf' => $forPdf,
             'autoPrint' => ! $forPdf,
             'isPurchaseSide' => $isPurchaseSide,
             'isReturn' => $isReturn,
+            'isQuotation' => $isQuotation,
+            'showQr' => ! $isQuotation,
+            'showDueDate' => ! $isQuotation,
+            'showPaymentStatus' => ! $isQuotation,
+            'showPaidDue' => ! $isQuotation,
+            'showDocBadge' => ! $isQuotation,
+            'showTotalsHeading' => ! $isQuotation,
+            'numberLabelAr' => $isQuotation ? 'رقم عرض السعر' : 'رقم الفاتورة',
+            'numberLabelEn' => $isQuotation ? 'Quotation No.' : 'Invoice No.',
+            'issueLabelAr' => 'تاريخ الإصدار',
+            'issueLabelEn' => 'Issue Date',
+            'statusLabelAr' => $isQuotation ? 'حالة العرض' : 'حالة الدفع',
+            'statusLabelEn' => $isQuotation ? 'Quotation Status' : 'Payment Status',
+            'documentNotes' => $isQuotation ? self::documentNotes($transaction, $localeAr) : [],
             'docTitleAr' => $docTitleAr,
             'docTitleEn' => $docTitleEn,
             'docBadgeAr' => self::documentBadgeAr($type),
@@ -136,11 +156,12 @@ final class UnifiedInvoicePrintPresenter
             'paymentStatusLabel' => $paymentStatusLabel,
             'paymentStatusLabelEn' => $paymentStatusLabelEn,
             'issueDate' => Carbon::parse($transaction->transaction_date)->format('Y-m-d'),
-            'dueDate' => $transaction->due_date
+            'dueDate' => (! $isQuotation && $transaction->due_date)
                 ? Carbon::parse($transaction->due_date)->format('Y-m-d')
                 : '',
             'parentRef' => $parentRef,
             'logoSrc' => LedgerStatementPresenter::companyLogoSrc($company, $forPdf),
+            'riyalSymbolSvg' => self::saudiRiyalSymbolSvg(),
             'primaryColor' => $primaryColor,
             'primarySoft' => $primarySoft,
             'hasZatcaQr' => $hasZatcaQr,
@@ -164,6 +185,10 @@ final class UnifiedInvoicePrintPresenter
                 __('general::lang.unified_doc_purchases_return'),
                 'Purchase Return',
             ],
+            'quotation' => [
+                __('general::lang.unified_doc_quotation'),
+                'Quotation',
+            ],
             default => [
                 __('general::lang.unified_doc_sell'),
                 'Tax Invoice',
@@ -178,6 +203,7 @@ final class UnifiedInvoicePrintPresenter
             'sell-return' => 'مردود مبيعات',
             'purchases' => 'مشتريات',
             'purchases-return' => 'مردود مشتريات',
+            'quotation' => 'عرض سعر',
             default => 'فاتورة',
         };
     }
@@ -189,6 +215,7 @@ final class UnifiedInvoicePrintPresenter
             'sell-return' => 'Sales Return',
             'purchases' => 'Purchases',
             'purchases-return' => 'Purchase Return',
+            'quotation' => 'Quotation',
             default => 'Invoice',
         };
     }
@@ -200,6 +227,7 @@ final class UnifiedInvoicePrintPresenter
             'purchases' => url('purchase-invoices'),
             'sell-return' => url('sell-return'),
             'purchases-return' => url('purchases-return'),
+            'quotation' => url('quotations'),
             default => null,
         };
     }
@@ -207,6 +235,31 @@ final class UnifiedInvoicePrintPresenter
     private static function localeIsArabic(): bool
     {
         return str_starts_with(strtolower((string) app()->getLocale()), 'ar');
+    }
+
+    private static function saudiRiyalSymbolSvg(): string
+    {
+        $path = public_path('assets/media/icons/saudi-riyal-symbol.svg');
+        if (! is_readable($path)) {
+            return '';
+        }
+
+        $svg = trim((string) file_get_contents($path));
+        if ($svg === '') {
+            return '';
+        }
+
+        $svg = preg_replace('/<\?xml[^>]*\?>/i', '', $svg) ?? $svg;
+        $svg = preg_replace('/<defs>.*?<\/defs>/is', '', $svg) ?? $svg;
+        $svg = str_replace('class="cls-1"', 'fill="#1a1a1a"', $svg);
+        $svg = preg_replace(
+            '/<svg\b([^>]*)>/i',
+            '<svg$1 class="sar-symbol-svg" width="14" height="16" aria-hidden="true" focusable="false">',
+            $svg,
+            1
+        ) ?? $svg;
+
+        return trim($svg);
     }
 
     /**
@@ -565,5 +618,75 @@ final class UnifiedInvoicePrintPresenter
         }
 
         return $text.' only';
+    }
+
+    /** @return array{0: string, 1: string} */
+    private static function quotationStatusLabels(Transaction $transaction): array
+    {
+        if ($transaction->isQuotationExpired()) {
+            return ['منتهي', 'Expired'];
+        }
+
+        $status = strtolower((string) ($transaction->po_status ?: $transaction->status ?: 'pending'));
+
+        return match ($status) {
+            'completed' => [__('general::lang.completed'), 'Completed'],
+            'partial' => [__('general::lang.partial'), 'Partial'],
+            'draft' => [__('general::lang.draft'), 'Draft'],
+            default => [__('general::lang.pending'), 'Pending'],
+        };
+    }
+
+    /**
+     * @return list<array{labelAr: string, labelEn: string, text: string, html: bool}>
+     */
+    private static function documentNotes(Transaction $transaction, bool $localeAr): array
+    {
+        $notes = [];
+
+        $notice = trim((string) ($transaction->notice ?? ''));
+        if ($notice !== '') {
+            $notes[] = [
+                'labelAr' => 'البيان',
+                'labelEn' => 'Notice',
+                'text' => $notice,
+                'html' => false,
+            ];
+        }
+
+        $description = trim((string) ($transaction->description ?? ''));
+        if ($description !== '') {
+            $notes[] = [
+                'labelAr' => 'ملاحظات العرض',
+                'labelEn' => 'Quotation Notes',
+                'text' => $description,
+                'html' => false,
+            ];
+        }
+
+        $raw = $transaction->settings_terms_notes ?? null;
+        $data = is_array($raw) ? $raw : (is_string($raw) && $raw !== '' ? json_decode($raw, true) : null);
+        if (is_array($data)) {
+            $terms = $localeAr ? ($data['terms_ar'] ?? null) : ($data['terms_en'] ?? null);
+            $note = $localeAr ? ($data['note_ar'] ?? null) : ($data['note_en'] ?? null);
+            if (filled($terms)) {
+                $notes[] = [
+                    'labelAr' => 'الشروط والأحكام',
+                    'labelEn' => 'Terms and Conditions',
+                    'text' => (string) $terms,
+                    'html' => true,
+                ];
+            }
+            if (filled($note)) {
+                $notes[] = [
+                    'labelAr' => 'ملاحظة',
+                    'labelEn' => 'Note',
+                    'text' => (string) $note,
+                    'html' => false,
+                ];
+            }
+        }
+
+        return $notes;
     }
 }

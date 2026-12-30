@@ -30,6 +30,7 @@ return [
     'unified_doc_sell_return' => 'مردود مبيعات / إشعار دائن',
     'unified_doc_purchases' => 'فاتورة مشتريات ضريبية',
     'unified_doc_purchases_return' => 'مردود مشتريات',
+    'unified_doc_quotation' => 'عرض سعر',
     'tax' => 'VAT',
     'add_to_favorites' => 'إضافة إلى المفضلة',
     'remove_from_favorites' => 'إزالة من المفضلة',

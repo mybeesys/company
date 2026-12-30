@@ -21,6 +21,7 @@ use Modules\General\Utils\ActionUtil;
 use Modules\General\Utils\TransactionUtils;
 use Modules\Product\Models\Product;
 use Modules\Sales\Services\WebSellModifiersCombosService;
+use Modules\Sales\Support\SalesAccess;
 use Modules\Sales\Utils\SalesUtile;
 
 class QuotationController extends Controller
@@ -112,17 +113,14 @@ class QuotationController extends Controller
             }
         }
 
-        $products = Product::where([['active', '=', 1], ['for_sell', '=', 1]])
-            ->whereIn('type', ['product', 'variable', 'ingredint'])
-            ->with(['unitTransfers' => function ($query) {
-                $query->whereNull('unit2');
-            }])->get();
+        $products = $this->productsForQuotationForm($transaction);
 
         $sellWithModifiersCombos = WebSellModifiersCombosService::isEnabled();
-        $allowSaleWithoutStock = \Modules\Sales\Support\SalesAccess::allowsSaleWithoutStock();
+        $allowSaleWithoutStock = SalesAccess::allowsSaleWithoutStock();
         $invoicePrecheckConfig = [];
+        $isEditQuotation = false;
 
-        return view('sales::quotation.create', compact('clients', 'transaction', 'quotation', 'isQuotationForm', 'taxes', 'establishments', 'countries', 'payment_terms', 'orderStatuses', 'products', 'paymentMethods', 'accounts', 'cost_centers', 'isDuplicate', 'sellWithModifiersCombos', 'allowSaleWithoutStock', 'invoicePrecheckConfig'));
+        return view('sales::quotation.create', compact('clients', 'transaction', 'quotation', 'isQuotationForm', 'taxes', 'establishments', 'countries', 'payment_terms', 'orderStatuses', 'products', 'paymentMethods', 'accounts', 'cost_centers', 'isDuplicate', 'isEditQuotation', 'sellWithModifiersCombos', 'allowSaleWithoutStock', 'invoicePrecheckConfig'));
     }
 
     /**
@@ -130,10 +128,93 @@ class QuotationController extends Controller
      */
     public function store(Request $request)
     {
+        return $this->persistQuotation($request);
+    }
+
+    /**
+     * Show the specified resource.
+     */
+    public function show($id)
+    {
+        return view('sales::show');
+    }
+
+    /**
+     * Show the form for editing the specified resource.
+     */
+    public function edit($id)
+    {
+        $transaction = $this->findMutableQuotation((int) $id, 'update');
+        if ($transaction instanceof \Illuminate\Http\RedirectResponse) {
+            return $transaction;
+        }
+
+        $clients = Contact::where('business_type', 'customer')->get();
+        $taxes = Tax::all();
+        $payment_terms = SalesUtile::paymentTerms();
+        $paymentMethods = SalesUtile::paymentMethods();
+        $orderStatuses = SalesUtile::orderStatuses();
+        $accounts = AccountingAccount::forDropdown();
+        $cost_centers = AccountingCostCenter::forDropdown();
+        $establishments = Establishment::where('is_main', 0)->get();
+        $countries = Country::all();
+
+        $quotation = true;
+        $isQuotationForm = true;
+        $isDuplicate = false;
+        $isEditQuotation = true;
+
+        $products = $this->productsForQuotationForm($transaction);
+
+        $sellWithModifiersCombos = WebSellModifiersCombosService::isEnabled();
+        $allowSaleWithoutStock = SalesAccess::allowsSaleWithoutStock();
+        $invoicePrecheckConfig = [];
+
+        return view('sales::quotation.create', compact('clients', 'transaction', 'quotation', 'isQuotationForm', 'taxes', 'establishments', 'countries', 'payment_terms', 'orderStatuses', 'products', 'paymentMethods', 'accounts', 'cost_centers', 'isDuplicate', 'isEditQuotation', 'sellWithModifiersCombos', 'allowSaleWithoutStock', 'invoicePrecheckConfig'));
+    }
+
+    public function update(Request $request, $id)
+    {
+        $transaction = $this->findMutableQuotation((int) $id, 'update');
+        if ($transaction instanceof \Illuminate\Http\RedirectResponse) {
+            return $transaction;
+        }
+
+        return $this->persistQuotation($request, $transaction);
+    }
+
+    public function destroy($id)
+    {
+        $transaction = $this->findMutableQuotation((int) $id, 'delete');
+        if ($transaction instanceof \Illuminate\Http\RedirectResponse) {
+            if (request()->ajax() || request()->expectsJson()) {
+                return response()->json([
+                    'message' => session('error') ?: __('sales::lang.quotation_locked_converted'),
+                ], 422);
+            }
+
+            return $transaction;
+        }
+
+        DB::transaction(function () use ($transaction) {
+            TransactionSellLine::where('transaction_id', $transaction->id)->delete();
+            $transaction->favorites()->delete();
+            $transaction->delete();
+        });
+
+        if (request()->ajax() || request()->expectsJson()) {
+            return response()->json([
+                'message' => __('messages.deleted_successfully'),
+            ]);
+        }
+
+        return redirect()->route('quotations')->with('success', __('messages.deleted_successfully'));
+    }
+
+    private function persistQuotation(Request $request, ?Transaction $existing = null)
+    {
         try {
-            $transactionUtil = new TransactionUtils;
             DB::beginTransaction();
-            $ref_no = SalesUtile::generateReferenceNumber('quotation');
 
             $invoiced_discount_type = $request->invoice_discount ? $request->invoiced_discount_type : null;
             $toggleCostCenter = Setting::where('key', 'toggleCost_center')->value('value') == 1;
@@ -154,7 +235,8 @@ class QuotationController extends Controller
 
                 return redirect()->back()->withInput()->with('error', __('sales::lang.select_products'));
             }
-            $transaction = Transaction::create([
+
+            $payload = [
                 'type' => 'quotation',
                 'invoice_type' => $request->filled('invoice_type') ? $request->invoice_type : null,
                 'due_date' => $request->due_date,
@@ -167,14 +249,21 @@ class QuotationController extends Controller
                 'totalAfterDiscount' => $request->totalAfterDiscount,
                 'tax_amount' => $request->totalVat,
                 'final_total' => $request->totalAfterVat,
-                'created_by' => Auth::user()->id,
                 'description' => $request->invoice_note,
-                'ref_no' => $ref_no,
-                'status' => 'draft',
                 'notice' => $request->notice,
                 'establishment_id' => $establishment_id,
+            ];
 
-            ]);
+            if ($existing) {
+                $existing->update($payload);
+                $transaction = $existing->fresh();
+                TransactionSellLine::where('transaction_id', $transaction->id)->delete();
+            } else {
+                $payload['created_by'] = Auth::user()->id;
+                $payload['ref_no'] = SalesUtile::generateReferenceNumber('quotation');
+                $payload['status'] = 'draft';
+                $transaction = Transaction::create($payload);
+            }
 
             $products = json_decode(json_encode($products));
 
@@ -184,7 +273,7 @@ class QuotationController extends Controller
                     'transaction_id' => $transaction->id,
                     'product_id' => $product->products_id,
                     'qyt' => $product->qty,
-                    'unit_id' => $product->unit,
+                    'unit_id' => ! empty($product->unit) ? (int) $product->unit : null,
                     'unit_price_before_discount' => $product->unit_price,
                     'unit_price' => $product->unit_price,
                     'discount_type' => $discount_type,
@@ -204,7 +293,10 @@ class QuotationController extends Controller
 
             DB::commit();
 
-            return redirect()->route('quotations')->with('success', __('messages.add_successfully'));
+            return redirect()->route('quotations')->with(
+                'success',
+                $existing ? __('messages.updated_successfully') : __('messages.add_successfully')
+            );
         } catch (Exception $e) {
             DB::rollBack();
             report($e);
@@ -214,34 +306,74 @@ class QuotationController extends Controller
     }
 
     /**
-     * Show the specified resource.
+     * @return Transaction|\Illuminate\Http\RedirectResponse
      */
-    public function show($id)
+    private function findMutableQuotation(int $id, string $action)
     {
-        return view('sales::show');
+        $transaction = Transaction::with([
+            'sell_lines' => fn ($q) => $q->where('is_show', 1)
+                ->where(function ($query) {
+                    $query->whereNull('parent_id')
+                        ->orWhere('parent_id', '')
+                        ->orWhere('parent_id', 0);
+                })
+                ->orderBy('id'),
+            'sell_lines.product.unitTransfers' => fn ($q) => $q->whereNull('unit2'),
+            'sell_lines.unitTransfer',
+            'sell_lines.childLines.product',
+        ])->where('type', 'quotation')->findOrFail($id);
+
+        SalesAccess::authorizeTransaction($transaction, $action);
+        FranchiseDataAccess::assertCanAccessEstablishment(
+            $transaction->establishment_id ? (int) $transaction->establishment_id : null
+        );
+
+        if ($this->quotationIsConverted($transaction)) {
+            return redirect()->route('quotations')->with('error', __('sales::lang.quotation_locked_converted'));
+        }
+
+        return $transaction;
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit($id)
+    private function productsForQuotationForm(?Transaction $transaction = null)
     {
-        return view('sales::edit');
+        $products = Product::where([['active', '=', 1], ['for_sell', '=', 1]])
+            ->whereIn('type', ['product', 'variable', 'ingredint'])
+            ->with(['unitTransfers' => function ($query) {
+                $query->whereNull('unit2');
+            }])->get();
+
+        if (! $transaction) {
+            return $products;
+        }
+
+        $missingIds = $transaction->sell_lines
+            ->pluck('product_id')
+            ->filter()
+            ->unique()
+            ->diff($products->pluck('id'));
+
+        if ($missingIds->isEmpty()) {
+            return $products;
+        }
+
+        $extra = Product::whereIn('id', $missingIds->all())
+            ->with(['unitTransfers' => function ($query) {
+                $query->whereNull('unit2');
+            }])->get();
+
+        return $products->concat($extra)->values();
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, $id)
+    private function quotationIsConverted(Transaction $transaction): bool
     {
-        //
-    }
+        if (in_array((string) $transaction->po_status, ['completed', 'partial'], true)) {
+            return true;
+        }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy($id)
-    {
-        //
+        return Transaction::query()
+            ->where('parent_id', $transaction->id)
+            ->where('type', 'sell')
+            ->exists();
     }
 }

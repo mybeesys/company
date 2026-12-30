@@ -150,6 +150,9 @@ return [
     'from quotation' => 'from quotation',
     'duplicate_from_ref' => 'New editable copy — source ref: :ref',
     'Create a sales quotation' => 'Create a sales quotation',
+    'Edit a sales quotation' => 'Edit a sales quotation',
+    'quotation_delete_confirm' => 'Delete quotation :ref?',
+    'quotation_locked_converted' => 'This quotation cannot be edited or deleted after it has been converted to an invoice.',
 
     'You do not have any Receipts' => 'You do not have any Receipts',
     'create_suggestion_Receipts' => 'This tool allows you to create professional payment invoices for clients or suppliers. These are official business documents that accurately record the amounts paid, providing all the necessary financial details to ensure efficient and professional financial management.',

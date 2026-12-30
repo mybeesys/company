@@ -381,10 +381,27 @@ class Transaction extends Model
             </div>';
                     }
 
-                    if ($row->type === 'quotation' && SalesAccess::can(SalesPermissions::QUOTATIONS_CREATE)) {
-                        $actions .= '<div class="menu-item px-3">
+                    if ($row->type === 'quotation') {
+                        $quotationConverted = in_array((string) $row->po_status, ['completed', 'partial'], true)
+                            || Transaction::query()->where('parent_id', $row->id)->where('type', 'sell')->exists();
+
+                        if (! $quotationConverted && SalesAccess::can(SalesPermissions::QUOTATIONS_UPDATE)) {
+                            $actions .= '<div class="menu-item px-3">
+                    <a href="'.route('edit-quotation', $row->id).'" class="menu-link px-3">'.e(__('employee::fields.edit')).'</a>
+                </div>';
+                        }
+
+                        if (SalesAccess::can(SalesPermissions::QUOTATIONS_CREATE)) {
+                            $actions .= '<div class="menu-item px-3">
                 <a href="'.route('create-quotation', ['duplicate_from' => $row->id, 'type' => 'duplication']).'" class="menu-link px-3">'.e(__('messages.duplicate')).'</a>
             </div>';
+                        }
+
+                        if (! $quotationConverted && SalesAccess::can(SalesPermissions::QUOTATIONS_DELETE)) {
+                            $actions .= '<div class="menu-item px-3">
+                    <a href="#" class="menu-link px-3 text-danger quotation-delete" data-delete-url="'.route('destroy-quotation', $row->id).'" data-ref="'.e($row->ref_no).'">'.e(__('employee::fields.delete')).'</a>
+                </div>';
+                        }
                     }
 
                     if ($row->type === 'purchases-order' && PurchasesAccess::can(PurchasesPermissions::ORDERS_CREATE)) {
