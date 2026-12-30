@@ -1176,7 +1176,7 @@ class SellController extends Controller
 
         $invoiced_discount_type = $request->invoice_discount ? $request->invoiced_discount_type : null;
 
-        if (! $toggleCostCenter) {
+        if (! $toggleCostCenter || ! $request->filled('cost_center')) {
             $request->merge(['cost_center' => null]);
         }
         if (! $toggleDelegates) {

@@ -781,7 +781,7 @@ class PurchasesController extends Controller
             'due_date' => $request->due_date,
             'transaction_date' => $request->transaction_date,
             'contact_id' => $request->client_id,
-            'cost_center' => $request->cost_center ?? null,
+            'cost_center' => $request->filled('cost_center') ? (int) $request->cost_center : null,
             'discount_amount' => $request->invoice_discount,
             'discount_type' => $invoiced_discount_type,
             'total_before_tax' => $request->totalBeforeVat,

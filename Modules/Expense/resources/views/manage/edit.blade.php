@@ -52,8 +52,9 @@
 
                     <div class="row g-4">
                         <div class="col-md-6">
-                            <label class="form-label required">@lang('expense::lang.field_cost_center')</label>
-                            <select name="cost_center_id" id="expense_edit_cost_center" class="form-select form-select-solid" required>
+                            <label class="form-label">@lang('expense::lang.field_cost_center')</label>
+                            <select name="cost_center_id" id="expense_edit_cost_center" class="form-select form-select-solid">
+                                <option value=""></option>
                                 @foreach ($costCenters as $cc)
                                     <option value="{{ $cc->id }}" @selected((int) $cc->id === (int) $expense->cost_center_id)>
                                         {{ $cc->account_center_number ?? '' }}
@@ -107,6 +108,8 @@
             $('#expense_edit_cost_center').select2({
                 width: '100%',
                 dir: document.documentElement.getAttribute('dir') === 'rtl' ? 'rtl' : 'ltr',
+                allowClear: true,
+                placeholder: @json(__('expense::lang.field_cost_center')),
             });
         });
     </script>

@@ -34,7 +34,7 @@ return [
     'field_credit_account' => 'Treasury / cash account',
     'field_debit_account' => 'Expense account (chart of accounts)',
     'field_cost_center' => 'Cost center',
-    'create_prerequisites_missing' => 'Add at least one expense account in the chart of accounts, one treasury/cash account, and one cost center before creating expenses.',
+    'create_prerequisites_missing' => 'Add at least one expense account in the chart of accounts and one treasury/cash account before creating expenses.',
     'field_date' => 'Date',
     'field_amount' => 'Amount',
     'field_tax_basis' => 'Amount & tax basis',
