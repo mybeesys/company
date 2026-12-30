@@ -184,6 +184,12 @@
                             <option value="{{ $value }}" @selected($fv('invoice_type', '1100') === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
+                    @php
+                        $certificateCoverageWarning = app(\Modules\Zatca\Services\ZatcaCertificateCoverage::class)->coverageWarning($setting);
+                    @endphp
+                    @if ($certificateCoverageWarning)
+                        <div class="alert alert-warning mt-3 mb-0 py-2">{{ $certificateCoverageWarning }}</div>
+                    @endif
                 </div>
             </div>
         </div>

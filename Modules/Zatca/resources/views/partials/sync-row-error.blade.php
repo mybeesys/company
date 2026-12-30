@@ -1,11 +1,10 @@
 @php
     $formatter = app(\Modules\Zatca\Services\ZatcaResponseFormatter::class);
     $rawError = (string) ($error ?? '');
-    $errorText = $formatter->presentStored($rawError);
+    $errorText = $formatter->presentSyncError($rawError, $payload ?? null);
     $errorLines = preg_split("/\r\n|\n|\r/", $errorText) ?: [];
     $firstError = $errorLines[0] ?? $errorText;
-    $isCertificateMismatch = $formatter->isCertificateVatMismatch($rawError)
-        || $formatter->isCertificateVatMismatch($errorText);
+    $isCertificateMismatch = $formatter->isCertificateVatMismatch($errorText);
     $limit = (int) ($limit ?? 120);
 @endphp
 @if ($isCertificateMismatch)

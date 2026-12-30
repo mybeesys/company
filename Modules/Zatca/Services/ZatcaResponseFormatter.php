@@ -163,6 +163,26 @@ class ZatcaResponseFormatter
         return $plain !== '' ? $plain : $raw;
     }
 
+    /**
+     * Prefer the stored ZATCA payload when an older last_error was translated incorrectly.
+     */
+    public function presentSyncError(?string $lastError, mixed $payload = null): string
+    {
+        $raw = '';
+        if (is_array($payload)) {
+            $raw = trim((string) ($payload['raw_message'] ?? ''));
+        }
+
+        if ($raw !== '') {
+            $plain = trim($this->toPlainText($this->fromThrowable(new \RuntimeException($raw))));
+            if ($plain !== '') {
+                return $plain;
+            }
+        }
+
+        return $this->presentStored($lastError);
+    }
+
     public function isCertificateVatMismatch(?string $text): bool
     {
         $text = trim((string) $text);
@@ -248,6 +268,18 @@ class ZatcaResponseFormatter
     {
         $lower = strtolower($raw);
 
+        foreach ([
+            'zatca::lang.zatca_err_csid_no_standard',
+            'zatca::lang.zatca_err_csid_no_simplified',
+            'zatca::lang.zatca_err_certificate_rejected_generic',
+            'zatca::lang.zatca_err_certificate_permissions',
+        ] as $knownKey) {
+            $known = __($knownKey);
+            if ($known !== $knownKey && $raw === $known) {
+                return ['CERTIFICATE', $known];
+            }
+        }
+
         if (
             str_contains($lower, 'connection failed to zatca')
             || str_contains($lower, 'could not resolve host')
@@ -261,8 +293,12 @@ class ZatcaResponseFormatter
             return ['CONNECTION', __('zatca::lang.zatca_err_connection')];
         }
 
-        if (str_contains($lower, 'certificate') && str_contains($lower, 'permission')) {
-            return ['CERTIFICATE', __('zatca::lang.zatca_err_certificate_permissions')];
+        if (
+            str_contains($lower, 'does not cover standard')
+            || str_contains($lower, 'does not cover simplified')
+            || (str_contains($lower, 'certificate') && str_contains($lower, 'permission'))
+        ) {
+            return ['CERTIFICATE', $this->certificatePermissionMessage($raw)];
         }
 
         if (str_contains($lower, 'unauthorized') || str_contains($lower, '401') || str_contains($lower, '403')) {
@@ -289,8 +325,11 @@ class ZatcaResponseFormatter
 
     private function localizeMessage(string $raw, string $code): string
     {
+        if ($code === 'certificate-permissions') {
+            return $this->certificatePermissionMessage($raw);
+        }
+
         $map = [
-            'certificate-permissions' => __('zatca::lang.zatca_err_certificate_permissions'),
             'BR-KSA-37' => __('zatca::lang.zatca_err_building_number'),
             'BR-KSA-66' => __('zatca::lang.zatca_err_postal_code'),
             'BR-KSA-F-08' => __('zatca::lang.zatca_err_crn'),
@@ -332,8 +371,13 @@ class ZatcaResponseFormatter
         if (str_contains($lower, 'invalid otp') || str_contains($lower, 'provided otp is invalid') || str_contains($lower, 'invalid-otp')) {
             return __('zatca::lang.zatca_err_invalid_otp');
         }
-        if (str_contains($lower, 'vat number that exists in the authentication certificate')) {
-            return __('zatca::lang.zatca_err_certificate_permissions');
+        if (
+            str_contains($lower, 'vat number that exists in the authentication certificate')
+            || str_contains($lower, 'does not cover standard')
+            || str_contains($lower, 'does not cover simplified')
+            || str_contains($lower, 'certificate-permissions')
+        ) {
+            return $this->certificatePermissionMessage($raw);
         }
         if (str_contains($lower, 'building number must contain 4 digits')) {
             return __('zatca::lang.zatca_err_building_number');
@@ -357,6 +401,32 @@ class ZatcaResponseFormatter
         }
 
         return $this->truncate($raw, 240);
+    }
+
+    private function certificatePermissionMessage(string $raw): string
+    {
+        $lower = strtolower($raw);
+
+        if (str_contains($lower, 'vat number that exists in the authentication certificate')) {
+            return __('zatca::lang.zatca_err_certificate_permissions');
+        }
+
+        if (str_contains($lower, 'does not cover standard')) {
+            return __('zatca::lang.zatca_err_csid_no_standard');
+        }
+
+        if (str_contains($lower, 'does not cover simplified')) {
+            return __('zatca::lang.zatca_err_csid_no_simplified');
+        }
+
+        $reason = trim($raw);
+        if ($reason === '' || strcasecmp($reason, 'certificate-permissions') === 0) {
+            return __('zatca::lang.zatca_err_certificate_rejected_generic');
+        }
+
+        return __('zatca::lang.zatca_err_certificate_rejected', [
+            'reason' => $this->truncate($reason, 180),
+        ]);
     }
 
     private function truncate(string $text, int $max): string

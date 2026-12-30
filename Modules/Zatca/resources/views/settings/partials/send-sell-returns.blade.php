@@ -130,7 +130,7 @@
                                             <div class="text-muted small mt-1">{{ $rsLabel }}</div>
                                         @endif
                                         @if ($sync?->last_error)
-                                            @include('zatca::partials.sync-row-error', ['error' => $sync->last_error, 'limit' => 100])
+                                            @include('zatca::partials.sync-row-error', ['error' => $sync->last_error, 'payload' => $sync->response_payload, 'limit' => 100])
                                         @endif
                                     </td>
                                     <td class="text-end text-nowrap">
