@@ -106,9 +106,9 @@ class ZatcaSettingController extends Controller
                 'production' => __('zatca::lang.env_production'),
             ],
             'invoiceTypes' => [
+                ZatcaSetting::DEFAULT_INVOICE_TYPE => __('zatca::lang.invoice_type_both'),
                 '0100' => __('zatca::lang.invoice_type_simplified'),
                 '1000' => __('zatca::lang.invoice_type_standard'),
-                '1100' => __('zatca::lang.invoice_type_both'),
             ],
             'zatcaBranches' => $this->zatcaBranches(),
         ]);

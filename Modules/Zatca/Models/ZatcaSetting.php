@@ -11,6 +11,8 @@ use Modules\General\Models\Transaction;
 
 class ZatcaSetting extends Model
 {
+    public const DEFAULT_INVOICE_TYPE = '1100';
+
     protected $table = 'zatca_settings';
 
     protected $guarded = ['id'];
@@ -136,7 +138,7 @@ class ZatcaSetting extends Model
             'commercial_registration_number' => '',
             'organization_name' => '',
             'country_code' => 'SA',
-            'invoice_type' => '1100',
+            'invoice_type' => self::DEFAULT_INVOICE_TYPE,
             'status' => 'pending',
         ];
         if ($hasScope && $franchiseCompanyId && static::franchiseTaxIsolationApplies()) {
