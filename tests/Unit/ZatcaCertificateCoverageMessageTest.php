@@ -97,6 +97,22 @@ class ZatcaCertificateCoverageMessageTest extends TestCase
         $this->assertNull($coverage->unsupportedReportMessage($setting, 'B2C'));
     }
 
+    public function test_both_invoice_types_are_the_default_option(): void
+    {
+        $this->assertSame('1100', \Modules\Zatca\Models\ZatcaSetting::DEFAULT_INVOICE_TYPE);
+
+        $controller = (string) file_get_contents(dirname(__DIR__, 2).'/Modules/Zatca/Http/Controllers/ZatcaSettingController.php');
+        $this->assertMatchesRegularExpression(
+            "/'invoiceTypes'\\s*=>\\s*\\[\\s*ZatcaSetting::DEFAULT_INVOICE_TYPE\\s*=>/",
+            $controller
+        );
+
+        $merged = app(\Modules\Zatca\Services\ZatcaCompanyDefaultsService::class)
+            ->mergeForForm(new \Modules\Zatca\Models\ZatcaSetting(['invoice_type' => '']), []);
+
+        $this->assertSame('1100', $merged['values']['invoice_type']);
+    }
+
     public function test_local_coverage_denial_keeps_its_own_message(): void
     {
         app()->setLocale('ar');

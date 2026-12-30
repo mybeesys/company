@@ -172,7 +172,7 @@ class ZatcaCompanyDefaultsService
             $values['country_code'] = 'SA';
         }
         if (($values['invoice_type'] ?? '') === '') {
-            $values['invoice_type'] = '1100';
+            $values['invoice_type'] = ZatcaSetting::DEFAULT_INVOICE_TYPE;
         }
 
         return [

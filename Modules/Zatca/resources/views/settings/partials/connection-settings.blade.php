@@ -181,7 +181,7 @@
                     <label class="form-label required" for="invoice_type">{{ __('zatca::lang.invoice_type') }}</label>
                     <select name="invoice_type" id="invoice_type" class="form-select form-select-solid select-2" required>
                         @foreach ($invoiceTypes as $value => $label)
-                            <option value="{{ $value }}" @selected($fv('invoice_type', '1100') === $value)>{{ $label }}</option>
+                            <option value="{{ $value }}" @selected($fv('invoice_type', \Modules\Zatca\Models\ZatcaSetting::DEFAULT_INVOICE_TYPE) === $value)>{{ $label }}</option>
                         @endforeach
                     </select>
                     @php
