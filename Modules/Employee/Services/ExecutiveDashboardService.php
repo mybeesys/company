@@ -203,7 +203,7 @@ class ExecutiveDashboardService
 
         $currency = '';
         try {
-            $currency = (string) CurrencyHelper::get_format_currency();
+            $currency = CurrencyHelper::symbolPlain();
         } catch (\Throwable) {
             $currency = '';
         }

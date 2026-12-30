@@ -41,7 +41,7 @@
             <div>{{ __('accounting::lang.printed_at') }}: {{ now()->format('Y-m-d H:i') }}</div>
             <div>{{ __('accounting::lang.from_date') }}: {{ $periodFrom }}</div>
             <div>{{ __('accounting::lang.to_date') }}: {{ $periodTo }}</div>
-            <div class="fw-semibold text-dark mt-1">{{ __('accounting::lang.currency_sar') }}</div>
+            <div class="fw-semibold text-dark mt-1">{{ __('accounting::lang.currency_sar') }} {!! \App\Helpers\CurrencyHelper::symbolHtml(true) !!}</div>
         </div>
     </div>
 </header>

@@ -332,7 +332,7 @@
             <td style="white-space: nowrap;">
                 <input type="number" step="any" class="form-control discount-field no-spin d-inline-block discount" name="products[${salesRowIndex}][discount]" placeholder="0.0" style="width: 70px; display: inline-block;">
                 <select id="discount_type-${salesRowIndex}" required class="form-select form-select-solid select-2 d-inline-block discount_type" name="products[${salesRowIndex}][discount_type]" style="width: 100px; display: inline-block;">
-                    <option value="fixed">@get_format_currency()</option>
+                    <option value="fixed">@currency_plain()</option>
                     <option value="percent">%</option>
                 </select>
             </td>

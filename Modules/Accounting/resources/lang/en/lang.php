@@ -594,7 +594,7 @@ return [
     'operation_type' => 'Operation type',
     'line_description' => 'Description',
     'printed_at' => 'Printed at',
-    'currency_sar' => 'Currency: SAR',
+    'currency_sar' => 'Currency:',
     'print_full_report' => 'Print report',
     'journals_count' => 'Journal count',
     'automatic_journal' => 'Automatic entry',

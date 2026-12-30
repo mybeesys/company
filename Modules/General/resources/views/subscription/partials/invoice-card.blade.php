@@ -22,7 +22,7 @@
         </div>
         <div class="text-end">
             <div class="sub-invoice__amount mb-2">
-                {{ $money($invoice['amount'], $invoice['currency'] ?? 'SAR') }}
+                {!! $money($invoice['amount'], $invoice['currency'] ?? 'SAR') !!}
             </div>
             <a href="{{ $invoice['print_url'] }}" target="_blank" class="sub-btn sub-btn--ghost py-2 px-3">
                 <i class="fas fa-print"></i>
@@ -37,7 +37,7 @@
                 <div class="sub-line">
                     <span>{{ $line['label'] ?? ($line['key'] ?? '—') }}</span>
                     <span class="fw-bold {{ (($line['total'] ?? 0) < 0) ? 'text-success' : '' }}">
-                        {{ $money($line['total'] ?? 0, $invoice['currency'] ?? 'SAR') }}
+                        {!! $money($line['total'] ?? 0, $invoice['currency'] ?? 'SAR') !!}
                     </span>
                 </div>
             @endforeach

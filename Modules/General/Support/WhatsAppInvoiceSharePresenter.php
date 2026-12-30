@@ -2,6 +2,7 @@
 
 namespace Modules\General\Support;
 
+use App\Helpers\CurrencyHelper;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\URL;
 use Modules\Accounting\Support\LedgerStatementPresenter;
@@ -52,7 +53,7 @@ final class WhatsAppInvoiceSharePresenter
             '',
             'رقم الفاتورة / Invoice: *{invoice_no}*',
             'التاريخ / Date: {date}',
-            'المبلغ / Amount: *{amount} SAR*',
+            'المبلغ / Amount: *{amount} ⃁*',
             '',
             '*لتحميل الفاتورة يرجى الضغط على تحميل*',
             '*To download the invoice, please click on Download*',
@@ -80,7 +81,7 @@ final class WhatsAppInvoiceSharePresenter
             '',
             'رقم الفاتورة / Invoice: *{invoice_no}*',
             'التاريخ / Date: {date}',
-            'المبلغ / Amount: *{amount} SAR*',
+            'المبلغ / Amount: *{amount} ⃁*',
             '',
             '*لتحميل الفاتورة يرجى الضغط على تحميل*',
             '*To download the invoice, please click on Download*',
@@ -100,8 +101,9 @@ final class WhatsAppInvoiceSharePresenter
         }
 
         $stored = is_string($stored) ? trim($stored) : '';
+        $template = $stored !== '' ? $stored : self::defaultTemplate();
 
-        return $stored !== '' ? $stored : self::defaultTemplate();
+        return str_replace('{amount} SAR', '{amount} '.CurrencyHelper::symbolPlain(), $template);
     }
 
     public static function linkTtlHours(): int

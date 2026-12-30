@@ -197,7 +197,7 @@
                         @endif
                     </div>
                     @if(!empty($kpi['sub']))
-                        <div class="text-muted small mt-1">{{ $kpi['sub'] }}</div>
+                        <div class="text-muted small mt-1">{!! $kpi['sub'] !!}</div>
                     @endif
                 </div>
             </div>
@@ -381,7 +381,7 @@
     <script>
         const expenseExportPdfUrl = @json(route('expense-report-export-pdf'));
         const expenseExportExcelUrl = @json(route('expense-report-export-excel'));
-        const currencyLabel = @json(\App\Helpers\CurrencyHelper::get_format_currency());
+        const currencyLabel = @json(\App\Helpers\CurrencyHelper::symbolPlain());
         const chartLabels = @json($chart['labels'] ?? []);
         const chartSeries = @json($chart['series'] ?? []);
         const chartColors = @json($chart['colors'] ?? []);

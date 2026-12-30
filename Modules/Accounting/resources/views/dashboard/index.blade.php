@@ -349,7 +349,7 @@
                 tooltip: {
                     y: {
                         formatter: function(val) {
-                            return val.toLocaleString() + ' @get_format_currency()';
+                            return val.toLocaleString() + ' ' + @json(\App\Helpers\CurrencyHelper::symbolPlain());
                         }
                     }
                 }

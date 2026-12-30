@@ -154,6 +154,7 @@ final class SubscriptionInvoicePrintPresenter
             'primaryColor' => $primaryColor,
             'primarySoft' => $primarySoft,
             'hasZatcaQr' => false,
+            'riyalSymbolSvg' => \App\Helpers\CurrencyHelper::symbolSvg(true),
             'afterPrintUrl' => url('/subscription'),
         ];
     }
@@ -263,7 +264,7 @@ final class SubscriptionInvoicePrintPresenter
             $majorWords = $formatter->format($major);
             $minorWords = $minor > 0 ? $formatter->format($minor) : null;
         } catch (Throwable) {
-            return number_format($amount, 2).' SAR';
+            return number_format($amount, 2).' '.\App\Helpers\CurrencyHelper::symbolPlain();
         }
 
         if ($locale === 'ar') {

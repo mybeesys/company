@@ -67,12 +67,15 @@ final class UnifiedInvoicePrintPresenter
 
         [$docTitleAr, $docTitleEn] = self::documentTitles($type);
         $lineRows = self::mapLines($transaction, $localeAr);
-        $totalLineDiscount = round(array_sum(array_column($lineRows, 'discount')), 2);
-        $invoiceDiscount = self::resolveInvoiceDiscount($transaction);
-
-        $subtotalExVat = round((float) ($transaction->total_before_tax ?: 0), 2);
         $vatTotal = round((float) ($transaction->tax_amount ?: 0), 2);
         $grandTotal = round((float) ($transaction->final_total ?: 0), 2);
+        [
+            'totalLineDiscount' => $totalLineDiscount,
+            'invoiceDiscount' => $invoiceDiscount,
+            'totalDiscount' => $totalDiscount,
+            'amountBeforeDiscount' => $amountBeforeDiscount,
+            'subtotalExVat' => $subtotalExVat,
+        ] = self::printTotals($transaction, $lineRows, $vatTotal, $grandTotal);
         $paidAmount = round((float) $transaction->payment->sum('amount'), 2);
         $dueAmount = max(0, round($grandTotal - $paidAmount, 2));
 
@@ -146,6 +149,8 @@ final class UnifiedInvoicePrintPresenter
             'lineRows' => $lineRows,
             'totalLineDiscount' => $totalLineDiscount,
             'invoiceDiscount' => $invoiceDiscount,
+            'totalDiscount' => $totalDiscount,
+            'amountBeforeDiscount' => $amountBeforeDiscount,
             'subtotalExVat' => $subtotalExVat,
             'vatTotal' => $vatTotal,
             'grandTotal' => $grandTotal,
@@ -161,7 +166,7 @@ final class UnifiedInvoicePrintPresenter
                 : '',
             'parentRef' => $parentRef,
             'logoSrc' => LedgerStatementPresenter::companyLogoSrc($company, $forPdf),
-            'riyalSymbolSvg' => self::saudiRiyalSymbolSvg(),
+            'riyalSymbolSvg' => \App\Helpers\CurrencyHelper::symbolSvg(true),
             'primaryColor' => $primaryColor,
             'primarySoft' => $primarySoft,
             'hasZatcaQr' => $hasZatcaQr,
@@ -237,37 +242,15 @@ final class UnifiedInvoicePrintPresenter
         return str_starts_with(strtolower((string) app()->getLocale()), 'ar');
     }
 
-    private static function saudiRiyalSymbolSvg(): string
-    {
-        $path = public_path('assets/media/icons/saudi-riyal-symbol.svg');
-        if (! is_readable($path)) {
-            return '';
-        }
-
-        $svg = trim((string) file_get_contents($path));
-        if ($svg === '') {
-            return '';
-        }
-
-        $svg = preg_replace('/<\?xml[^>]*\?>/i', '', $svg) ?? $svg;
-        $svg = preg_replace('/<defs>.*?<\/defs>/is', '', $svg) ?? $svg;
-        $svg = str_replace('class="cls-1"', 'fill="#1a1a1a"', $svg);
-        $svg = preg_replace(
-            '/<svg\b([^>]*)>/i',
-            '<svg$1 class="sar-symbol-svg" width="14" height="16" aria-hidden="true" focusable="false">',
-            $svg,
-            1
-        ) ?? $svg;
-
-        return trim($svg);
-    }
-
     /**
      * @return array{name: string, address: string, address_lines: list<string>, vat: string, cr: string, mobile: string}
      */
     private static function companyParty(object $company, bool $localeAr): array
     {
-        $name = LedgerStatementPresenter::companyDisplayName($company, $localeAr);
+        $name = trim((string) ($company->tax_name ?? ''));
+        if ($name === '') {
+            $name = LedgerStatementPresenter::companyDisplayName($company, $localeAr);
+        }
         if ($name === '') {
             $name = trim((string) ($company->name ?? $company->name_ar ?? '')) ?: '—';
         }
@@ -493,7 +476,7 @@ final class UnifiedInvoicePrintPresenter
     }
 
     /**
-     * @return array{seq:int,name:string,qty:float,unit:string,unit_price:float,discount:float,tax_percent:string,tax:float,total:float}
+     * @return array{seq:int,name:string,qty:float,unit:string,unit_price:float,discount:float,gross_before_discount:float,tax_percent:string,tax:float,total:float}
      */
     private static function mapLine(TransactionSellLine|TransactionePurchasesLine $line, int $seq, bool $localeAr): array
     {
@@ -549,6 +532,7 @@ final class UnifiedInvoicePrintPresenter
             'unit' => $unit,
             'unit_price' => $unitPrice,
             'discount' => $discount,
+            'gross_before_discount' => $grossBeforeDiscount,
             'tax_percent' => $taxPercent,
             'tax' => $tax,
             'total' => $total,
@@ -572,7 +556,91 @@ final class UnifiedInvoicePrintPresenter
         return round($amount, 2);
     }
 
-    private static function resolveInvoiceDiscount(Transaction $transaction): float
+    /**
+     * Line discounts are already removed from total_before_tax.
+     * Invoice discount is stored separately and is usually not removed from total_before_tax.
+     *
+     * @param  list<array{discount:float,gross_before_discount?:float,unit_price:float,qty:float}>  $lineRows
+     * @return array{totalLineDiscount:float,invoiceDiscount:float,totalDiscount:float,amountBeforeDiscount:float,subtotalExVat:float}
+     */
+    private static function printTotals(Transaction $transaction, array $lineRows, float $vatTotal, float $grandTotal): array
+    {
+        $totalLineDiscount = round(array_sum(array_column($lineRows, 'discount')), 2);
+        $lineGross = round(array_sum(array_map(
+            static function (array $row): float {
+                if (isset($row['gross_before_discount'])) {
+                    return (float) $row['gross_before_discount'];
+                }
+
+                return round(((float) $row['unit_price']) * ((float) $row['qty']), 2);
+            },
+            $lineRows
+        )), 2);
+        $lineNet = round(max(0, $lineGross - $totalLineDiscount), 2);
+        $storedBeforeTax = round((float) ($transaction->total_before_tax ?: 0), 2);
+        $invoiceBase = ($lineRows !== [] && $lineNet > 0) ? $lineNet : $storedBeforeTax;
+        $invoiceDiscount = self::resolveInvoiceDiscount($transaction, $invoiceBase);
+        $totalDiscount = round($totalLineDiscount + $invoiceDiscount, 2);
+
+        if ($lineRows !== [] && $lineGross > 0) {
+            $amountBeforeDiscount = $lineGross;
+            $subtotalExVat = round(max(0, $amountBeforeDiscount - $totalDiscount), 2);
+            if (! self::totalsReconcile($transaction, $subtotalExVat, $vatTotal, $grandTotal)) {
+                $fallbackSubtotal = self::taxableSubtotal($transaction, $storedBeforeTax, $invoiceDiscount, $vatTotal, $grandTotal);
+                if (self::totalsReconcile($transaction, $fallbackSubtotal, $vatTotal, $grandTotal)) {
+                    $subtotalExVat = $fallbackSubtotal;
+                    $amountBeforeDiscount = round($subtotalExVat + $totalDiscount, 2);
+                }
+            }
+        } else {
+            $subtotalExVat = self::taxableSubtotal($transaction, $storedBeforeTax, $invoiceDiscount, $vatTotal, $grandTotal);
+            $amountBeforeDiscount = round($subtotalExVat + $totalDiscount, 2);
+        }
+
+        return [
+            'totalLineDiscount' => $totalLineDiscount,
+            'invoiceDiscount' => $invoiceDiscount,
+            'totalDiscount' => $totalDiscount,
+            'amountBeforeDiscount' => $amountBeforeDiscount,
+            'subtotalExVat' => $subtotalExVat,
+        ];
+    }
+
+    private static function taxableSubtotal(
+        Transaction $transaction,
+        float $storedBeforeTax,
+        float $invoiceDiscount,
+        float $vatTotal,
+        float $grandTotal
+    ): float {
+        $afterInvoiceDiscount = round(max(0, $storedBeforeTax - $invoiceDiscount), 2);
+        if ($invoiceDiscount > 0 && self::totalsReconcile($transaction, $afterInvoiceDiscount, $vatTotal, $grandTotal)) {
+            return $afterInvoiceDiscount;
+        }
+        if (self::totalsReconcile($transaction, $storedBeforeTax, $vatTotal, $grandTotal)) {
+            return $storedBeforeTax;
+        }
+
+        $storedAfter = $transaction->totalAfterDiscount ?? null;
+        if ($storedAfter !== null && $storedAfter !== '') {
+            $after = round((float) $storedAfter, 2);
+            if ($after > 0 || $grandTotal <= 0) {
+                return $after;
+            }
+        }
+
+        return $invoiceDiscount > 0 ? $afterInvoiceDiscount : $storedBeforeTax;
+    }
+
+    private static function totalsReconcile(Transaction $transaction, float $subtotalExVat, float $vatTotal, float $grandTotal): bool
+    {
+        $fee = round((float) ($transaction->service_fee_amount ?: 0) + (float) ($transaction->service_fee_tax ?: 0), 2);
+
+        return abs(($subtotalExVat + $vatTotal) - $grandTotal) <= 0.05
+            || ($fee > 0 && abs(($subtotalExVat + $vatTotal + $fee) - $grandTotal) <= 0.05);
+    }
+
+    private static function resolveInvoiceDiscount(Transaction $transaction, ?float $base = null): float
     {
         $amount = (float) ($transaction->discount_amount ?: 0);
         if ($amount <= 0) {
@@ -581,9 +649,9 @@ final class UnifiedInvoicePrintPresenter
 
         $type = strtolower((string) ($transaction->discount_type ?: 'fixed'));
         if (in_array($type, ['percentage', 'percent', '%'], true)) {
-            $base = (float) ($transaction->total_before_tax ?: 0);
+            $discountBase = $base ?? (float) ($transaction->total_before_tax ?: 0);
 
-            return round($base * ($amount / 100), 2);
+            return round($discountBase * ($amount / 100), 2);
         }
 
         return round($amount, 2);
@@ -600,7 +668,7 @@ final class UnifiedInvoicePrintPresenter
             $majorWords = $formatter->format($major);
             $minorWords = $minor > 0 ? $formatter->format($minor) : null;
         } catch (Throwable) {
-            return number_format($amount, 2).' SAR';
+            return number_format($amount, 2).' '.\App\Helpers\CurrencyHelper::symbolPlain();
         }
 
         if ($locale === 'ar') {

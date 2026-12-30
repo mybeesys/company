@@ -401,7 +401,7 @@
     <script>
         const statementExportPdfUrl = @json(route('customers-suppliers-statement-export-pdf'));
         const statementExportExcelUrl = @json(route('customers-suppliers-statement-export-excel'));
-        const currencyLabel = @json(\App\Helpers\CurrencyHelper::get_format_currency());
+        const currencyLabel = @json(\App\Helpers\CurrencyHelper::symbolPlain());
         const cssChart = @json($chart);
         const cssBalanceTrend = @json($balanceTrend);
         const cssBarChart = @json($barChart);

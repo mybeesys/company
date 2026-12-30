@@ -54,6 +54,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>@lang('report::fields.register_details') — #{{ $register->id }}</title>
     <style>
+        .currency-symbol { display: inline-block; width: 0.85em; height: 0.95em; vertical-align: -0.12em; }
+        .currency-symbol svg, .sar-symbol-svg { width: 100%; height: 100%; display: block; }
+        .currency-symbol svg path, .sar-symbol-svg path { fill: currentColor; }
         * {
             font-family: DejaVu Sans, 'Segoe UI', Tahoma, sans-serif !important;
             box-sizing: border-box;

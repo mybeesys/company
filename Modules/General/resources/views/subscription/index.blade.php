@@ -34,7 +34,12 @@
         };
     };
     $money = function ($amount, $currency = 'SAR') {
-        return number_format((float) $amount, 0).' '.($currency === 'SAR' ? __('general::general.sar') : $currency);
+        $formatted = number_format((float) $amount, 0);
+        if ($currency === 'SAR' || $currency === '' || $currency === null) {
+            return $formatted.' '.\App\Helpers\CurrencyHelper::symbolHtml();
+        }
+
+        return $formatted.' '.e((string) $currency);
     };
     $activeTab = $active_tab ?? 'current';
     $currentInvoices = $current_invoices ?? collect($invoices)->where('is_current', true)->values();
@@ -397,7 +402,7 @@
                         @if ($owner?->email)
                             · <span dir="ltr">{{ $owner->email }}</span>
                         @endif
-                        · <strong>{{ $money($display_price, $display_currency) }}</strong>
+                        · <strong>{!! $money($display_price, $display_currency) !!}</strong>
                     </span>
                 </p>
             </div>
@@ -438,7 +443,7 @@
                     </div>
                     <div class="sub-stat">
                         <div class="sub-stat__label">@lang('general::general.subscription_fees')</div>
-                        <div class="sub-stat__value">{{ $money($display_price, $display_currency) }}</div>
+                        <div class="sub-stat__value">{!! $money($display_price, $display_currency) !!}</div>
                     </div>
                     <div class="sub-stat">
                         <div class="sub-stat__label">@lang('general::general.start_subscription_date')</div>
@@ -471,7 +476,7 @@
                         <span class="sub-pill sub-pill--ok">
                             @lang('general::general.coupon_applied'): {{ $entitlement['coupon_code'] }}
                             @if (($entitlement['discount'] ?? 0) > 0)
-                                (−{{ $money($entitlement['discount'], $entitlement['currency']) }})
+                                (−{!! $money($entitlement['discount'], $entitlement['currency']) !!})
                             @endif
                         </span>
                     </div>

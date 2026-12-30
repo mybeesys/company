@@ -24,21 +24,31 @@
 
         .top-rule {
             border-top: 3px solid {{ $primaryColor }};
-            margin: 0 0 10px 0;
+            margin: 0 0 12px 0;
             padding: 0;
             height: 0;
         }
 
-        .hdr { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-        .hdr td { vertical-align: top; padding: 2px 4px; }
-        .brand { font-size: 14pt; font-weight: bold; color: #1a1a1a; margin-bottom: 3px; }
-        .logo { text-align: center; }
-        .logo img { max-width: 100px; max-height: 60px; }
+        .hdr { width: 100%; border-collapse: collapse; margin: 0 0 12px 0; }
+        .hdr td { vertical-align: middle; padding: 0; }
+        .hdr .brand-cell { width: 64%; text-align: right; }
+        .brand {
+            font-size: 15pt;
+            font-weight: bold;
+            color: #1a1a1a;
+            line-height: 1.3;
+            margin: 0;
+        }
+        .logo { width: 36%; text-align: left; }
+        .logo img {
+            max-width: 132px;
+            max-height: 72px;
+        }
 
         .title-wrap {
             text-align: center;
-            padding: 8px 0 6px 0;
-            margin: 0 0 10px 0;
+            padding: 9px 0 8px 0;
+            margin: 0 0 8px 0;
             border-bottom: 2px solid {{ $primaryColor }};
         }
         .title-ar { font-size: 13pt; font-weight: bold; color: #222; text-align: center; }
@@ -302,18 +312,23 @@
     $statusLabelAr = $statusLabelAr ?? 'حالة الدفع';
     $statusLabelEn = $statusLabelEn ?? 'Payment Status';
     $documentNotes = $documentNotes ?? [];
+    $logoFit = (! empty($logoSrc))
+        ? \App\Support\CompanyDocumentLogo::fitBox($logoSrc, $company ?? null, 132, 72)
+        : null;
+    $logoWidth = (int) ($logoWidth ?? ($logoFit['width'] ?? 0));
+    $logoHeight = (int) ($logoHeight ?? ($logoFit['height'] ?? 72));
 @endphp
 
 <div class="top-rule"></div>
 
 <table class="hdr">
     <tr>
-        <td width="55%">
+        <td class="brand-cell">
             <div class="brand">{{ $seller['name'] }}</div>
         </td>
-        <td width="45%" class="logo">
+        <td class="logo">
             @if (!empty($logoSrc))
-                <img src="{{ $logoSrc }}" alt="Logo" width="90">
+                <img src="{{ $logoSrc }}" alt="Logo" @if ($logoWidth > 0) width="{{ $logoWidth }}" @endif height="{{ $logoHeight }}">
             @endif
         </td>
     </tr>
@@ -538,6 +553,55 @@
                 <tr>
                     <td class="fb {{ $showTotalsHeading ? '' : 'fb-solo' }}">
                         <table class="totals">
+                            @php
+                                $printTotalDiscount = round((float) ($totalDiscount ?? (($totalLineDiscount ?? 0) + ($invoiceDiscount ?? 0))), 2);
+                                $printAmountBeforeDiscount = round((float) ($amountBeforeDiscount ?? (($subtotalExVat ?? 0) + $printTotalDiscount)), 2);
+                            @endphp
+                            @if ($printTotalDiscount > 0)
+                            <tr>
+                                <td class="k">
+                                    <span class="label-bi">
+                                        <span class="ar">المبلغ قبل الخصم</span>
+                                        <span class="sep">·</span>
+                                        <span class="en">Amount before discount</span>
+                                    </span>
+                                </td>
+                                <td class="v">{{ $money($printAmountBeforeDiscount) }}</td>
+                            </tr>
+                            @if (($totalLineDiscount ?? 0) > 0 && ($invoiceDiscount ?? 0) > 0)
+                            <tr>
+                                <td class="k">
+                                    <span class="label-bi">
+                                        <span class="ar">خصم البنود</span>
+                                        <span class="sep">·</span>
+                                        <span class="en">Line discount</span>
+                                    </span>
+                                </td>
+                                <td class="v">{{ $money($totalLineDiscount) }}</td>
+                            </tr>
+                            <tr>
+                                <td class="k">
+                                    <span class="label-bi">
+                                        <span class="ar">خصم الفاتورة</span>
+                                        <span class="sep">·</span>
+                                        <span class="en">Invoice discount</span>
+                                    </span>
+                                </td>
+                                <td class="v">{{ $money($invoiceDiscount) }}</td>
+                            </tr>
+                            @else
+                            <tr>
+                                <td class="k">
+                                    <span class="label-bi">
+                                        <span class="ar">الخصم</span>
+                                        <span class="sep">·</span>
+                                        <span class="en">Discount</span>
+                                    </span>
+                                </td>
+                                <td class="v">{{ $money($printTotalDiscount) }}</td>
+                            </tr>
+                            @endif
+                            @endif
                             <tr>
                                 <td class="k">
                                     <span class="label-bi">
@@ -547,16 +611,6 @@
                                     </span>
                                 </td>
                                 <td class="v">{{ $money($subtotalExVat) }}</td>
-                            </tr>
-                            <tr>
-                                <td class="k">
-                                    <span class="label-bi">
-                                        <span class="ar">إجمالي الخصم</span>
-                                        <span class="sep">·</span>
-                                        <span class="en">Total Discount</span>
-                                    </span>
-                                </td>
-                                <td class="v">{{ $money($totalLineDiscount + $invoiceDiscount) }}</td>
                             </tr>
                             <tr>
                                 <td class="k">

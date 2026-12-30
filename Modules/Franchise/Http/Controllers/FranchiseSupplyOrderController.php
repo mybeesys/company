@@ -538,7 +538,7 @@ class FranchiseSupplyOrderController extends Controller
                 ])
                 ->values()
                 ->all(),
-            'currency' => \App\Helpers\CurrencyHelper::get_format_currency(),
+            'currency' => \App\Helpers\CurrencyHelper::symbolPlain(),
             'accounts' => AccountingAccount::forDropdown()->map(function ($account) {
                 return [
                     'id' => (int) $account->id,

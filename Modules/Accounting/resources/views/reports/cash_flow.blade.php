@@ -503,7 +503,7 @@
     <script>
         const cashFlowExportPdfUrl = @json(route('cash-flow-export-pdf'));
         const cashFlowExportExcelUrl = @json(route('cash-flow-export-excel'));
-        const currencyLabel = @json(\App\Helpers\CurrencyHelper::get_format_currency());
+        const currencyLabel = @json(\App\Helpers\CurrencyHelper::symbolPlain());
         const chartLabels = @json($chart['labels'] ?? []);
         const chartSeries = @json($chart['series'] ?? []);
         const chartColors = @json($chart['colors'] ?? []);

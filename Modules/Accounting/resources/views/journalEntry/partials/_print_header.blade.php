@@ -35,7 +35,7 @@
         <div class="mj-print-side">
             <div>{{ __('accounting::lang.printed_at') }}: {{ now()->format('Y-m-d H:i') }}</div>
             <div>{{ __('accounting::lang.journalEntry_date') }}: {{ $opDate }}</div>
-            <div class="mj-print-currency">{{ __('accounting::lang.currency_sar') }}</div>
+            <div class="mj-print-currency">{{ __('accounting::lang.currency_sar') }} {!! \App\Helpers\CurrencyHelper::symbolHtml(true) !!}</div>
         </div>
     </div>
 </header>

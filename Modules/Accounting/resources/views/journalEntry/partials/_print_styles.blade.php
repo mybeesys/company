@@ -1,4 +1,7 @@
 <style>
+    .currency-symbol { display: inline-block; width: 12px; height: 14px; vertical-align: -2px; }
+    .currency-symbol svg, .sar-symbol-svg { width: 12px; height: 14px; display: inline-block; }
+    .currency-symbol svg path, .sar-symbol-svg path { fill: #1a1a1a; }
     :root {
         --jr-border: #e8edf2;
         --jr-bg: #f9fafb;

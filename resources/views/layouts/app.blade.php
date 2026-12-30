@@ -31,15 +31,6 @@
     @include('layouts.css-references')
     @yield('css')
     <style>
-        /* Match menuSimple symbol styling across admin/app pages */
-        .currency-symbol {
-            font-family: 'saudi_riyal', 'Tajawal', 'Cairo', 'Segoe UI Symbol', 'Arial Unicode MS', sans-serif !important;
-            font-variant-numeric: tabular-nums;
-            line-height: 1;
-            display: inline-block;
-            margin-inline-start: 0.1rem;
-        }
-
         /* شريط علوي أقصر وأكثر اتساقاً */
         .app-header.app-header--compact .app-header-main {
             min-height: 56px;

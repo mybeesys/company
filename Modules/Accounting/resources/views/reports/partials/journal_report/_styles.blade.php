@@ -1,5 +1,8 @@
 {{-- Journal report — screen + print styles (view layer only) --}}
 <style>
+    .currency-symbol { display: inline-block; width: 0.85em; height: 0.95em; vertical-align: -0.12em; }
+    .currency-symbol svg, .sar-symbol-svg { width: 100%; height: 100%; display: block; }
+    .currency-symbol svg path, .sar-symbol-svg path { fill: currentColor; }
     :root {
         --jr-navy: #475569;
         --jr-navy-soft: #64748b;

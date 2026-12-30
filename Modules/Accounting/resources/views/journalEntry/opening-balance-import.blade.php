@@ -48,8 +48,8 @@
                         <tbody>
                             <tr><td>@lang('accounting::lang.account')</td><td>الاسم</td></tr>
                             <tr><td>@lang('accounting::lang.gl_code')</td><td>الكود</td></tr>
-                            <tr><td>@lang('accounting::lang.debit')</td><td>مدين (SAR) / الرصيد قبل</td></tr>
-                            <tr><td>@lang('accounting::lang.credit')</td><td>دائن (SAR)</td></tr>
+                            <tr><td>@lang('accounting::lang.debit')</td><td>مدين (@currency_plain()) / الرصيد قبل</td></tr>
+                            <tr><td>@lang('accounting::lang.credit')</td><td>دائن (@currency_plain())</td></tr>
                         </tbody>
                     </table>
                 </div>
