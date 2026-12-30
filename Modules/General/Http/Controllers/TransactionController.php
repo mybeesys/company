@@ -191,10 +191,13 @@ class TransactionController extends Controller
         $transaction = Transaction::query()->findOrFail($id);
         SalesAccess::authorizeTransaction($transaction, 'print');
         PurchasesAccess::authorizeTransaction($transaction, 'print');
-        $qrCode = QrCode::format('svg')->size(150)->margin(1)->generate(
-            $this->resolveInvoiceQrPayload($transaction, $company)
-        );
-        $qrCode = $this->normalizeQrSvg((string) $qrCode);
+        $qrCode = '';
+        if ($transaction->type !== 'quotation') {
+            $qrCode = QrCode::format('svg')->size(150)->margin(1)->generate(
+                $this->resolveInvoiceQrPayload($transaction, $company)
+            );
+            $qrCode = $this->normalizeQrSvg((string) $qrCode);
+        }
 
         if (UnifiedInvoicePrintPresenter::supports($transaction->type)) {
             return view(

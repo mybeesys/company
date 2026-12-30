@@ -75,13 +75,13 @@ Route::middleware([
             ->middleware($perm(SalesPermissions::INVOICES_CREATE))
             ->name('web.internal-consumption-types');
         Route::get('products-for-quotation', [ProductController::class, 'productsForQuotation'])
-            ->middleware($perm(SalesPermissions::QUOTATIONS_CREATE))
+            ->middleware($perm(SalesPermissions::QUOTATIONS_CREATE, SalesPermissions::QUOTATIONS_UPDATE))
             ->name('products-for-quotation');
         Route::get('products-for-client', [ProductController::class, 'productsForClient'])
             ->middleware($perm(SalesPermissions::CUSTOMERS_SHOW, SalesPermissions::INVOICES_CREATE, SalesPermissions::QUOTATIONS_CREATE))
             ->name('products-for-client');
         Route::get('product-sell-extras/{id}', [SellController::class, 'productSellExtras'])
-            ->middleware($perm(...SalesPermissions::sellDocumentCreateAny()))
+            ->middleware($perm(...array_merge(SalesPermissions::sellDocumentCreateAny(), [SalesPermissions::QUOTATIONS_UPDATE])))
             ->name('product-sell-extras');
 
         Route::get('sell-return', [SellReturnController::class, 'index'])
@@ -109,6 +109,15 @@ Route::middleware([
         Route::post('store-quotation', [QuotationController::class, 'store'])
             ->middleware($perm(SalesPermissions::QUOTATIONS_CREATE))
             ->name('store-quotation');
+        Route::get('edit-quotation/{id}', [QuotationController::class, 'edit'])
+            ->middleware($perm(SalesPermissions::QUOTATIONS_UPDATE))
+            ->name('edit-quotation');
+        Route::put('update-quotation/{id}', [QuotationController::class, 'update'])
+            ->middleware($perm(SalesPermissions::QUOTATIONS_UPDATE))
+            ->name('update-quotation');
+        Route::delete('destroy-quotation/{id}', [QuotationController::class, 'destroy'])
+            ->middleware($perm(SalesPermissions::QUOTATIONS_DELETE))
+            ->name('destroy-quotation');
 
         Route::get('receipts', [ReceiptsController::class, 'index'])
             ->middleware($perm(SalesPermissions::RECEIPTS_SHOW))

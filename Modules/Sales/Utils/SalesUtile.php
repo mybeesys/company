@@ -50,10 +50,17 @@ class SalesUtile
 
         if (in_array($type, ['sell', 'sell-return', 'purchases-return', 'purchases'])) {
             $type_prefix = 'invoices';
+        } elseif ($type === 'quotation') {
+            $type_prefix = 'quotations';
         }
 
-        $prefixSetting = PrefixSetting::where('type', $type_prefix)->first();
-        $prefix = $prefixSetting ? $prefixSetting->prefix : 'INV00';
+        $prefixSetting = $type_prefix !== ''
+            ? PrefixSetting::where('type', $type_prefix)->first()
+            : null;
+        $configuredPrefix = trim((string) ($prefixSetting?->prefix ?? ''));
+        $prefix = $configuredPrefix !== ''
+            ? $configuredPrefix
+            : ($type === 'quotation' ? 'QTN' : 'INV00');
 
         if ($type == 'period') {
             $prefix = 'PERIOD';

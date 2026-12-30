@@ -197,4 +197,38 @@
             });
         };
     </script>
+    <script>
+        $(document).on('click', '.quotation-delete', function (e) {
+            e.preventDefault();
+            const url = $(this).data('delete-url');
+            const ref = $(this).data('ref') || '';
+            const message = (@json(__('sales::lang.quotation_delete_confirm'))).replace(':ref', ref);
+
+            if (!window.confirm(message)) {
+                return;
+            }
+
+            const token = $('meta[name="csrf-token"]').attr('content');
+            fetch(url, {
+                method: 'DELETE',
+                headers: {
+                    'X-CSRF-TOKEN': token,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json',
+                },
+            }).then(async (response) => {
+                const payload = await response.json().catch(() => ({}));
+                if (!response.ok) {
+                    alert(payload.message || @json(__('messages.something_went_wrong')));
+                    return;
+                }
+                if (typeof dataTable !== 'undefined') {
+                    dataTable.ajax.reload(null, false);
+                }
+                if (typeof toastr !== 'undefined' && payload.message) {
+                    toastr.success(payload.message);
+                }
+            }).catch(() => alert(@json(__('messages.something_went_wrong'))));
+        });
+    </script>
 @endsection

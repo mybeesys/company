@@ -52,8 +52,7 @@
                 <label class="fs-6 fw-semibold mb-2 me-3 required" style="width: 150px;">@lang('sales::fields.transaction_date')</label>
             @endif
             <input class="form-control form-control-solid custom-height" name="transaction_date"
-                @if ($transaction?->transaction_date) value="{{ $transaction?->transaction_date }}" @endif
-                value="{{ now()->format('Y-m-d') }}" required placeholder="@lang('sales::fields.transaction_date')" id="transaction_date"
+                value="{{ old('transaction_date', $transaction?->transaction_date ? \Illuminate\Support\Carbon::parse($transaction->transaction_date)->format('Y-m-d') : now()->format('Y-m-d')) }}" required placeholder="@lang('sales::fields.transaction_date')" id="transaction_date"
                 type="date">
         </div>
 
@@ -67,8 +66,7 @@
                 <label class="fs-6 fw-semibold mb-2 me-3 required" style="width: 150px;">@lang('sales::fields.due_date')</label>
             @endif
             <input class="form-control form-control-solid custom-height" name="due_date" required
-                @if ($transaction?->due_date) value="{{ $transaction->due_date }}" @endif
-                value="{{ now()->format('Y-m-d') }}" placeholder="@lang('sales::fields.due_date')" id="due_date" type="date">
+                value="{{ old('due_date', $transaction?->due_date ? \Illuminate\Support\Carbon::parse($transaction->due_date)->format('Y-m-d') : now()->format('Y-m-d')) }}" placeholder="@lang('sales::fields.due_date')" id="due_date" type="date">
         </div>
 
 
@@ -76,7 +74,7 @@
         <div class="d-flex align-items-center mb-5">
             <label class="fs-6 fw-semibold mb-2 me-3 " style="width: 150px;">@lang('sales::fields.notice')</label>
             <input class="form-control form-control-solid custom-height" name="notice"
-                @if ($transaction?->notice) value="{{ $transaction->notice }}" @endif value=""
+                value="{{ old('notice', $transaction?->notice) }}"
                 placeholder="@lang('sales::fields.notice')" id="notice" type="text">
         </div>
 

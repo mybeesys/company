@@ -165,6 +165,9 @@
             background-color: #ffffff;
             vertical-align: top;
         }
+        .foot .fb.fb-solo {
+            border-top: 3px solid {{ $primaryColor }};
+        }
         .label-bi { line-height: 1.45; white-space: normal; }
         .label-bi .ar { font-weight: bold; font-size: 8.5pt; color: #222; }
         .label-bi .sep { color: #c8c8c8; margin: 0 5px; font-weight: normal; }
@@ -208,6 +211,21 @@
             border-bottom: 0;
         }
         .totals tr.grand .v { color: #1a1a1a; }
+        .sar-amount {
+            display: inline-block;
+            direction: ltr;
+            white-space: nowrap;
+            line-height: 1;
+        }
+        .sar-symbol-svg {
+            width: 13px;
+            height: 15px;
+            margin-right: 4px;
+            vertical-align: -2px;
+        }
+        .sar-amount-value {
+            vertical-align: middle;
+        }
         .grand-words-ar {
             margin-top: 6px;
             font-size: 7.5pt;
@@ -224,6 +242,29 @@
             text-align: left;
             line-height: 1.4;
         }
+        .notes {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 0 0 8px 0;
+        }
+        .notes .nh {
+            text-align: right;
+            padding: 6px 12px;
+            border: 1px solid #e8e8e8;
+            border-top: 3px solid {{ $primaryColor }};
+            background-color: #ffffff;
+            font-size: 9pt;
+        }
+        .notes .nb {
+            padding: 8px 12px;
+            border: 1px solid #e8e8e8;
+            border-top: 0;
+            background-color: #ffffff;
+            font-size: 8.5pt;
+            line-height: 1.5;
+        }
+        .notes .note-label { font-weight: bold; color: #222; }
+        .notes .note-text { color: #444; margin-top: 2px; }
         @media print {
             .no-print { display: none !important; }
             body { padding: 0; }
@@ -248,6 +289,19 @@
     $buyer = $buyer ?? ['name' => '—', 'address' => '', 'address_lines' => [], 'vat' => '', 'cr' => '', 'mobile' => ''];
     $sellerAddressLines = $seller['address_lines'] ?? (filled($seller['address'] ?? null) ? [(string) $seller['address']] : []);
     $buyerAddressLines = $buyer['address_lines'] ?? (filled($buyer['address'] ?? null) ? [(string) $buyer['address']] : []);
+    $showQr = $showQr ?? true;
+    $showDueDate = $showDueDate ?? true;
+    $showPaymentStatus = $showPaymentStatus ?? true;
+    $showPaidDue = $showPaidDue ?? true;
+    $showDocBadge = $showDocBadge ?? true;
+    $showTotalsHeading = $showTotalsHeading ?? true;
+    $numberLabelAr = $numberLabelAr ?? 'رقم الفاتورة';
+    $numberLabelEn = $numberLabelEn ?? 'Invoice No.';
+    $issueLabelAr = $issueLabelAr ?? 'تاريخ الإصدار';
+    $issueLabelEn = $issueLabelEn ?? 'Issue Date';
+    $statusLabelAr = $statusLabelAr ?? 'حالة الدفع';
+    $statusLabelEn = $statusLabelEn ?? 'Payment Status';
+    $documentNotes = $documentNotes ?? [];
 @endphp
 
 <div class="top-rule"></div>
@@ -268,37 +322,45 @@
 <div class="title-wrap">
     <div class="title-ar">{{ $docTitleAr }}</div>
     <div class="title-en">{{ $docTitleEn }}</div>
-    <div class="badge">{{ $docBadgeAr }} · {{ $docBadgeEn }}</div>
+    @if ($showDocBadge)
+        <div class="badge">{{ $docBadgeAr }} · {{ $docBadgeEn }}</div>
+    @endif
 </div>
 
 <table class="info">
     <tr>
         <td class="lbl">
-            <div class="bi-ar">رقم الفاتورة</div>
-            <div class="bi-en">Invoice No.</div>
+            <div class="bi-ar">{{ $numberLabelAr }}</div>
+            <div class="bi-en">{{ $numberLabelEn }}</div>
         </td>
         <td class="val ltr bold">{{ $transaction->ref_no }}</td>
         <td class="lbl">
-            <div class="bi-ar">تاريخ الإصدار</div>
-            <div class="bi-en">Issue Date</div>
+            <div class="bi-ar">{{ $issueLabelAr }}</div>
+            <div class="bi-en">{{ $issueLabelEn }}</div>
         </td>
         <td class="val ltr">{{ $issueDate }}</td>
     </tr>
+    @if ($showDueDate || $showPaymentStatus)
     <tr>
+        @if ($showDueDate)
         <td class="lbl">
             <div class="bi-ar">تاريخ الاستحقاق</div>
             <div class="bi-en">Due Date</div>
         </td>
-        <td class="val ltr">{{ $dueDate !== '' ? $dueDate : '-' }}</td>
+        <td class="val ltr" @if (! $showPaymentStatus) colspan="3" @endif>{{ $dueDate !== '' ? $dueDate : '-' }}</td>
+        @endif
+        @if ($showPaymentStatus)
         <td class="lbl">
-            <div class="bi-ar">حالة الدفع</div>
-            <div class="bi-en">Payment Status</div>
+            <div class="bi-ar">{{ $statusLabelAr }}</div>
+            <div class="bi-en">{{ $statusLabelEn }}</div>
         </td>
-        <td class="val">
+        <td class="val" @if (! $showDueDate) colspan="3" @endif>
             <div class="bi-ar">{{ $paymentStatusLabel }}</div>
             <div class="bi-en">{{ $paymentStatusLabelEn }}</div>
         </td>
+        @endif
     </tr>
+    @endif
     @if ($isReturn && !empty($parentRef))
         <tr>
             <td class="lbl">
@@ -443,6 +505,7 @@
 
 <table class="foot-layout">
     <tr>
+        @if ($showQr)
         <td width="30%" class="foot-qr-free">
             <div class="qr-cap-bi">
                 @if (!empty($hasZatcaQr))
@@ -458,8 +521,10 @@
             <div class="qr-svg-wrap">{!! $qrCode !!}</div>
         </td>
         <td width="3%">&nbsp;</td>
-        <td width="67%" class="foot-totals-wrap">
+        @endif
+        <td width="{{ $showQr ? '67%' : '100%' }}" class="foot-totals-wrap">
             <table class="foot">
+                @if ($showTotalsHeading)
                 <tr>
                     <td class="fh">
                         <span class="label-bi">
@@ -469,8 +534,9 @@
                         </span>
                     </td>
                 </tr>
+                @endif
                 <tr>
-                    <td class="fb">
+                    <td class="fb {{ $showTotalsHeading ? '' : 'fb-solo' }}">
                         <table class="totals">
                             <tr>
                                 <td class="k">
@@ -516,8 +582,16 @@
                                         <div class="grand-words-en">{{ $amountWordsEn }}</div>
                                     @endif
                                 </td>
-                                <td class="v">{{ $money($grandTotal) }} SAR</td>
+                                <td class="v">
+                                    <span class="sar-amount">
+                                        @if (!empty($riyalSymbolSvg))
+                                            {!! $riyalSymbolSvg !!}
+                                        @endif
+                                        <span class="sar-amount-value">{{ $money($grandTotal) }}</span>
+                                    </span>
+                                </td>
                             </tr>
+                            @if ($showPaidDue)
                             <tr>
                                 <td class="k">
                                     <span class="label-bi">
@@ -538,6 +612,7 @@
                                 </td>
                                 <td class="v">{{ $money($dueAmount) }}</td>
                             </tr>
+                            @endif
                         </table>
                     </td>
                 </tr>
@@ -545,6 +620,36 @@
         </td>
     </tr>
 </table>
+
+@if (!empty($documentNotes))
+    <table class="notes">
+        <tr>
+            <td class="nh">
+                <span class="label-bi">
+                    <span class="ar">معلومات العرض</span>
+                    <span class="sep">·</span>
+                    <span class="en">Quotation Details</span>
+                </span>
+            </td>
+        </tr>
+        <tr>
+            <td class="nb">
+                @foreach ($documentNotes as $note)
+                    <div style="margin-bottom: 6px;">
+                        <div class="note-label">{{ $note['labelAr'] }} · {{ $note['labelEn'] }}</div>
+                        <div class="note-text">
+                            @if (!empty($note['html']))
+                                {!! $note['text'] !!}
+                            @else
+                                {{ $note['text'] }}
+                            @endif
+                        </div>
+                    </div>
+                @endforeach
+            </td>
+        </tr>
+    </table>
+@endif
 
 </body>
 </html>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', __('sales::lang.Create a sales quotation'))
+@section('title', ($isEditQuotation ?? false) ? __('sales::lang.Edit a sales quotation') : __('sales::lang.Create a sales quotation'))
 @section('css')
     <style>
         .dropend .dropdown-toggle::after {
@@ -78,17 +78,25 @@
 
 @stop
 @section('content')
-    <form id="sell_save" method="POST" action="{{ route('store-quotation') }}" data-invoice-document-only="1">
+    <form id="sell_save" method="POST" action="{{ ($isEditQuotation ?? false) ? route('update-quotation', $transaction->id) : route('store-quotation') }}" data-invoice-document-only="1">
         @csrf
+        @if ($isEditQuotation ?? false)
+            @method('PUT')
+        @endif
 
         <div class="container">
             <div class="row">
                 <div class="col-6">
                     <div class="d-flex align-items-center gap-2 gap-lg-3">
                         <h1>
-                            @lang('sales::lang.Create a sales quotation')
-                            @if ($isDuplicate ?? false)
-                                <span class="text-gray-600 fs-5"> — @lang('sales::lang.duplicate_from_ref', ['ref' => $transaction->ref_no])</span>
+                            @if ($isEditQuotation ?? false)
+                                @lang('sales::lang.Edit a sales quotation')
+                                <span class="text-gray-600 fs-5"> — {{ $transaction->ref_no }}</span>
+                            @else
+                                @lang('sales::lang.Create a sales quotation')
+                                @if ($isDuplicate ?? false)
+                                    <span class="text-gray-600 fs-5"> — @lang('sales::lang.duplicate_from_ref', ['ref' => $transaction->ref_no])</span>
+                                @endif
                             @endif
                         </h1>
 
@@ -1070,6 +1078,9 @@ $.ajax({
                 window.initPrefilledSalesLineSelect2();
             }
             ensureAtLeastOneSalesLineRow();
+            if (typeof updateSalesTotals === 'function') {
+                updateSalesTotals();
+            }
 
         });
     </script>
